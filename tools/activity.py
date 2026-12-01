@@ -9,6 +9,10 @@ SCHEMA_IN
         --to DATE       range mode, last day, inclusive (default today)
                         Either flag turns range mode on; it cannot be combined with [DATE].
         --repo PATH     repo to report on (default: git top level of the cwd)
+        --workspace [PATH]  workspace root that holds several git repos (default PATH: the cwd).
+                        Used when the cwd is not in a git repo, or when given. Reports the
+                        Claude sessions of the root and of its repos, and the git activity of
+                        every repo directly under it (each commit and reflog entry has `repo`).
         --author TEXT   git author to match (default: `git config user.email`)
         --lookback N    day mode: when DATE was not given and that day has no activity, step
                         back up to N days to the last day that has some (default 7; 0 = off)
@@ -28,7 +32,8 @@ SCHEMA_OUT (range mode)  stdout JSON, oldest first
     "tickets" }                                 (fields as in day mode)
 
 SCHEMA_OUT (day mode)  stdout JSON
-  { "repo", "author", "requested_date", "date", "fell_back": bool,
+  { "mode": "repo" | "workspace", "repo" (path), "repos": [names], "author",
+    "requested_date", "date", "fell_back": bool,
     "git": {
       "commits":  [{sha, time, subject, body, refs, files_changed, insertions, deletions}],
       "branches_touched": [branch names checked out / committed to that day],
@@ -382,6 +387,49 @@ def collect(repo: str, author: str, day: dt.date, max_prompts: int) -> dict:
             "claude": {"sessions": read_sessions(repo, start, end, max_prompts)}}
 
 
+# ---------------------------------------------------------------- workspace
+
+def child_repos(root: str) -> list[str]:
+    """Git repos directly under a workspace root, sorted by name."""
+    base = Path(root)
+    if not base.is_dir():
+        return []
+    return [str(p) for p in sorted(base.iterdir())
+            if p.is_dir() and not p.name.startswith(".") and (p / ".git").exists()]
+
+
+def collect_workspace(root: str, author: str, day: dt.date, max_prompts: int) -> dict:
+    """Day activity across every repo under the root, plus the root's Claude sessions."""
+    start, end = day_bounds(day)
+    commits, reflog, branches = [], [], []
+    for repo in child_repos(root):
+        name = os.path.basename(repo)
+        c, r = git_commits(repo, author, start, end), git_reflog(repo, start, end)
+        commits += [{"repo": name, **x} for x in c]
+        reflog += [{"repo": name, **x} for x in r]
+        branches += [f"{name}:{b}" for b in branches_from(r, c)]
+    return {"date": day.isoformat(),
+            "git": {"commits": commits, "branches_touched": list(dict.fromkeys(branches)),
+                    "reflog": reflog[:40]},
+            "claude": {"sessions": read_sessions(root, start, end, max_prompts)}}
+
+
+def workspace_now(root: str, author: str, since: dt.datetime) -> dict:
+    """git_now for every repo under the root, flattened; names are prefixed with the repo."""
+    now = {"branch": "", "uncommitted": [], "unpushed": {}, "recent_branches": [],
+           "recent_plans": [], "since_commits": []}
+    for repo in child_repos(root):
+        name = os.path.basename(repo)
+        g = git_now(repo, author, since)
+        now["uncommitted"] += [f"{name}: {line}" for line in g["uncommitted"]]
+        now["unpushed"].update({f"{name}:{b}": n for b, n in g["unpushed"].items()})
+        now["recent_branches"] += [{"name": f"{name}:{b['name']}", "last_commit": b["last_commit"]}
+                                   for b in g["recent_branches"]]
+        now["recent_plans"] += [f"{name}/{p}" for p in g["recent_plans"]]
+        now["since_commits"] += [f"{name}: {s}" for s in g["since_commits"]]
+    return now
+
+
 def merge_session(into: dict, s: dict, day: str, max_prompts: int) -> None:
     """Fold one day of a session that spans several days into its range entry."""
     into["dates"].append(day)
@@ -424,6 +472,7 @@ def main() -> int:
     ap.add_argument("--from", dest="first")
     ap.add_argument("--to", dest="last")
     ap.add_argument("--repo")
+    ap.add_argument("--workspace", nargs="?", const=".", default=None)
     ap.add_argument("--author")
     ap.add_argument("--lookback", type=int, default=7)
     ap.add_argument("--max-prompts", type=int)
@@ -433,12 +482,25 @@ def main() -> int:
         sys.stderr.write("ERROR: give a DATE or --from/--to, not both\n")
         return 1
 
-    repo = run(["git", "rev-parse", "--show-toplevel"], a.repo or os.getcwd()).strip()
-    if not repo:
-        sys.stderr.write("ERROR: not inside a git repository (use --repo PATH)\n")
+    top = run(["git", "rev-parse", "--show-toplevel"], a.repo or os.getcwd()).strip()
+    root = None  # workspace root: its repos and Claude sessions, when there is no single repo
+    if a.workspace is not None or (not top and not a.repo):
+        root = os.path.realpath(a.workspace or os.getcwd())
+        if not os.path.isdir(root):
+            sys.stderr.write(f"ERROR: workspace {root} is not a folder\n")
+            return 1
+        if range_mode:
+            sys.stderr.write("ERROR: range mode reports one repo: use --repo PATH\n")
+            return 1
+    elif not top:
+        sys.stderr.write("ERROR: not inside a git repository (use --repo PATH or --workspace)\n")
         return 1
-    repo = os.path.realpath(repo)
-    author = a.author or run(["git", "config", "user.email"], repo).strip() \
+    repo = root or os.path.realpath(top)
+    repos = ([os.path.basename(p) for p in child_repos(root)] if root
+             else [os.path.basename(repo)])
+    config_dirs = [repo, *child_repos(root)] if root else [repo]
+    author = a.author \
+        or next((v for v in (run(["git", "config", "user.email"], d).strip() for d in config_dirs) if v), "") \
         or run(["git", "config", "user.name"], repo).strip()
     today = dt.date.today()
     workspace = os.environ.get("JIRA_WORKSPACE", "").strip().upper()
@@ -462,24 +524,30 @@ def main() -> int:
     a.max_prompts = a.max_prompts or 15
     requested = parse_date(a.date, today)
 
-    day, report = requested, collect(repo, author, requested, a.max_prompts)
+    def gather(day: dt.date) -> dict:
+        if root:
+            return collect_workspace(root, author, day, a.max_prompts)
+        return collect(repo, author, day, a.max_prompts)
+
+    day, report = requested, gather(requested)
     if a.date is None and not has_activity(report):
         for back in range(1, max(a.lookback, 0) + 1):
             candidate = requested - dt.timedelta(days=back)
-            r = collect(repo, author, candidate, a.max_prompts)
+            r = gather(candidate)
             if has_activity(r):
                 day, report = candidate, r
                 break
 
     after = day_bounds(day)[1]
-    now = git_now(repo, author, after)
+    now = workspace_now(root, author, after) if root else git_now(repo, author, after)
     since_sessions = [] if day >= today else [
         {"title": s["title"], "branches": s["branches"], "prompts": s["prompts"][:5],
          "open_todos": s["open_todos"]}
-        for s in read_sessions(repo, after, dt.datetime.now().astimezone() + dt.timedelta(minutes=1), 5)]
+        for s in read_sessions(root or repo, after, dt.datetime.now().astimezone() + dt.timedelta(minutes=1), 5)]
     now["since"] = {"sessions": since_sessions, "commits": now.pop("since_commits")}
 
-    out = {"repo": repo, "author": author, "requested_date": requested.isoformat(),
+    out = {"mode": "workspace" if root else "repo", "repo": repo, "repos": repos,
+           "author": author, "requested_date": requested.isoformat(),
            "date": day.isoformat(), "fell_back": day != requested, **report, "now": now}
     out["tickets"] = find_tickets(out, workspace)
     json.dump(out, sys.stdout, ensure_ascii=False, indent=1)
