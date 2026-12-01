@@ -46,7 +46,7 @@ When **writing** or editing a doc, or fixing review comments on one, run `refere
 - A wrong claim that the design depends on is blocking; a wrong side remark is a nit.
 
 **§E Reader questions are answered.** For every actor, credential, resource and entry point the doc introduces, the doc answers:
-- **Bootstrap:** how is the first one made (e.g. the first admin key)?
+- **Bootstrap:** how is the first one made (e.g. the first admin key), and who creates each thing a step says must exist (a topic, a secret, a service account)?
 - **Authorization:** who may create, read, update, rotate, revoke it — per operation?
 - **Interface:** UI, API, CLI, or manual ops step?
 - **Handoff:** how does a secret or credential reach the outside party, and what happens if it is lost or leaked?
@@ -73,7 +73,7 @@ Missing answers are findings; phrase them as the question a reviewer would ask.
 - Every method, event and component a diagram or step names is in the doc's tables, new ones marked; every answer arrow goes back to its caller.
 - Docs, code comments, test names and comments, e2e assertions, config defaults and READMEs in the same change say the same thing. A contradiction is a finding in each place. A change that reverses an earlier design choice updates the doc's decisions record (table, ADR) with the reason.
 - A new actor, state or failure the change adds (a second kind of owner, a new status, a delete that orphans rows) is checked against the whole doc and its diagram sources, not only the changed lines. Every rule, table, foreign key and list of exceptions that assumes the old set includes it or says why not. A role, producer or component that goes from planned ("TBD", "not built yet", "no producer yet") to real is swept the same way: the glossary, file headers and code comments, and the owner's diagrams and route tables, not only the table the change edits.
-- A config default the change turns on matches the rollout order the docs state. A rule two docs state (a deploy order in the runbook and in the plan) uses the same words in both; editing one re-reads the other. If it depends on an unmerged change in another repo, the merge order is written down (PR description, README).
+- A config default the change turns on matches the rollout order the docs state. A rule two docs state (a deploy order in the runbook and in the plan) uses the same words in both; editing one re-reads the other. When they disagree, check the fact first (what each release creates and reads) and fix both; never copy one doc's words into the other to make them match. If it depends on an unmerged change in another repo, the merge order is written down (PR description, README).
 - An example value follows its entity: when the change edits an example id, every doc that shows the same entity (site, session, key) uses the new value. Different entities get different values, and examples use invented values, never real ids copied from logs, tickets or PRs.
 - A test that claims to prove a documented rule fails when the rule breaks. It must not pass because the state is already terminal, a wait returns at once, or the good and bad outcomes look the same.
 
