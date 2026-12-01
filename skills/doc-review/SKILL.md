@@ -55,7 +55,7 @@ Missing answers are findings; phrase them as the question a reviewer would ask.
 
 **§F The design holds up** (for design docs and plans):
 - Failure modes: ambiguous failures (timeout after the remote side accepted), crash between two steps, partial success, and what the caller sees in each. A list of cases that never get a result is checked against every path where the producer rejects or skips work, and says when no wait or TTL helps.
-- Retries and idempotency: retry policy and limits, success/terminal conditions, idempotency keys, at-least-once vs exactly-once, duplicate starts.
+- Retries and idempotency: retry policy and limits, success/terminal conditions, idempotency keys, at-least-once vs exactly-once, duplicate starts. Who retries (the caller, our queue, nobody) and what one retry reruns (everything or only the failed part); a success answer sent before the work is done or queued loses the caller's retry.
 - Concurrency: several instances, locks or leases, ordering, race between "register" and "done".
 - Data: growth and retention, indexes for every lookup the doc describes, every config knob with a default.
 - Contracts: what external callers get is an explicit allowlisted shape with a version, never internal payloads passed through; no internal paths, ids or error text leak.
@@ -70,6 +70,7 @@ Missing answers are findings; phrase them as the question a reviewer would ask.
 - A glossary entry is one short sentence of meaning, with no mechanism. Keep it within the project's length cap if it has one.
 
 **§I The change agrees with itself.**
+- Every method, event and component a diagram or step names is in the doc's tables, new ones marked; every answer arrow goes back to its caller.
 - Docs, code comments, test names and comments, e2e assertions, config defaults and READMEs in the same change say the same thing. A contradiction is a finding in each place. A change that reverses an earlier design choice updates the doc's decisions record (table, ADR) with the reason.
 - A new actor, state or failure the change adds (a second kind of owner, a new status, a delete that orphans rows) is checked against the whole doc and its diagram sources, not only the changed lines. Every rule, table, foreign key and list of exceptions that assumes the old set includes it or says why not. A role, producer or component that goes from planned ("TBD", "not built yet", "no producer yet") to real is swept the same way: the glossary, file headers and code comments, and the owner's diagrams and route tables, not only the table the change edits.
 - A config default the change turns on matches the rollout order the docs state. A rule two docs state (a deploy order in the runbook and in the plan) uses the same words in both; editing one re-reads the other. If it depends on an unmerged change in another repo, the merge order is written down (PR description, README).
