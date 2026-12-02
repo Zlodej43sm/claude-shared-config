@@ -53,6 +53,7 @@ Every MCP call below passes `repositoryId: <repo>`, `project: <project>`, `pullR
     ```
 
     If the source branch is gone, fetch `refs/pull/<id>/merge` instead; its second parent (`FETCH_HEAD^2`) is the source commit.
+    If the fetch fails with `Permission denied (publickey)` (an SSH origin the session cannot reach), run the same git command through the PAT: `python3 .claude/tools/azure_repo.py git '<REPO_DIR>' -- fetch -q origin '<source branch>' '<target branch>'`. It needs `AZURE_DEVOPS_PAT` with the Code (Read) scope (Code (Read & write) to push) and never prints the token.
 3. Commit messages: `git -C '<REPO_DIR>' log --format='%B%x1e' '<lastMergeTargetCommit.commitId>..<lastMergeSourceCommit.commitId>'` (records end with `\x1e`).
 4. Write `<cache_dir>/pr.json` with the Write tool, never through the shell (the text is the PR author's), in the shape `bb_pr_fetch.sh` / `gh_pr_fetch.sh` print, plus three Azure fields:
 
@@ -140,4 +141,5 @@ A line comment must land on a line of the PR's diff (`changed_files` from Sectio
 | 401 with `AZURE_DEVOPS_PAT` set | The token expired or lacks the Code scope: renew it, or remove it to use the browser sign-in, then restart |
 | `TF401019` / repository not found | Project or repo name is wrong, or the account has no access; check the URL |
 | 401 / 403 | The signed-in account has no access to that project |
+| `Permission denied (publickey)` on fetch or push | Rerun the git command as `azure_repo.py git '<REPO_DIR>' -- <args>` (Section 3); without `AZURE_DEVOPS_PAT`, ask the user to run it with `!` |
 | `find-clone` fails | No local clone: clone it next to the workspace, or run from inside it |

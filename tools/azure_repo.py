@@ -16,6 +16,12 @@ SCHEMA_IN
   find-clone --org=O --project=P --repo=R
                      looks for a clone whose origin is that repo: cwd, $CLAUDE_PROJECT_DIR,
                      then their direct subdirectories (a multi-repo workspace root)
+  git <dir> -- <git args>
+                     runs `git -C <dir> <git args>` over HTTPS with AZURE_DEVOPS_PAT, for when
+                     the origin is an SSH remote that the session cannot reach (fetch, push).
+                     The origin URL is rewritten to its https://dev.azure.com/... form and the
+                     token goes in an Authorization header for dev.azure.com only, both through
+                     GIT_CONFIG_* variables: the token is never in argv, output or .git/config
 
 SCHEMA_OUT  stdout JSON
   parse-url   {"org", "project", "repo", "pr_id"}        project/repo URL-decoded
@@ -23,18 +29,22 @@ SCHEMA_OUT  stdout JSON
   env         {"org", "project", "repo"}                  "" for a part no source has
   org         <org>                                       plain text
   find-clone  {"repo_dir": "/abs/path"}
+  git         git's own stdout / stderr; exit code is git's
 
 EXIT  0=ok  1=not found / not an Azure DevOps URL  2=bad arguments
 """
 from __future__ import annotations
 
 import argparse
+import base64
 import importlib.util
 import json
 import os
 import re
+import subprocess
 import sys
 from pathlib import Path
+from urllib.parse import quote
 
 
 def load_sync_env():
@@ -62,7 +72,42 @@ def slug_of(directory: Path) -> tuple[str, str, str] | None:
     return SYNC_ENV.azure_remote_slug(SYNC_ENV.origin_url(str(directory)))
 
 
+def azure_env() -> dict[str, str]:
+    """AZURE_DEVOPS_* settings: the project's .claude/.env, overridden by the process env."""
+    root = Path(os.environ.get("CLAUDE_PROJECT_DIR") or ".")
+    env_file = next((d / ".claude" / ".env" for d in (Path.cwd(), root) if (d / ".claude" / ".env").is_file()), None)
+    env = SYNC_ENV.parse_env_file(env_file) if env_file else {}
+    env.update({k: v for k, v in os.environ.items() if k.startswith("AZURE_DEVOPS_") and v})
+    return env
+
+
+def run_git(directory: str, git_args: list[str]) -> int:
+    origin = SYNC_ENV.origin_url(directory)
+    slug = SYNC_ENV.azure_remote_slug(origin)
+    if not slug:
+        fail(f"origin of {directory!r} is not an Azure DevOps remote")
+    pat = azure_env().get("AZURE_DEVOPS_PAT", "")
+    if not pat:
+        fail("AZURE_DEVOPS_PAT is not set in .claude/.env or the environment")
+    https = "https://dev.azure.com/" + "/".join(quote(part, safe="") for part in (slug[0], slug[1])) \
+        + "/_git/" + quote(slug[2], safe="")
+    token = base64.b64encode(f":{pat}".encode()).decode()
+    pairs = [("http.https://dev.azure.com/.extraHeader", f"Authorization: Basic {token}")]
+    if origin != https:
+        pairs.append((f"url.{https}.insteadOf", origin))
+    env = dict(os.environ, GIT_TERMINAL_PROMPT="0", GIT_CONFIG_COUNT=str(len(pairs)))
+    for i, (key, value) in enumerate(pairs):
+        env[f"GIT_CONFIG_KEY_{i}"] = key
+        env[f"GIT_CONFIG_VALUE_{i}"] = value
+    return subprocess.run(["git", "-C", directory, *git_args], env=env).returncode
+
+
 def main(argv: list[str]) -> int:
+    if argv[:1] == ["git"]:
+        if len(argv) < 4 or argv[2] != "--":
+            fail("usage: azure_repo.py git <dir> -- <git args>", 2)
+        return run_git(argv[1], argv[3:])
+
     parser = argparse.ArgumentParser(prog="azure_repo.py")
     sub = parser.add_subparsers(dest="cmd", required=True)
     p_url = sub.add_parser("parse-url")
@@ -95,11 +140,7 @@ def main(argv: list[str]) -> int:
         return 0
 
     if args.cmd in ("env", "org"):
-        root = Path(os.environ.get("CLAUDE_PROJECT_DIR") or ".")
-        env_file = next((d / ".claude" / ".env" for d in (Path.cwd(), root) if (d / ".claude" / ".env").is_file()), None)
-        env = SYNC_ENV.parse_env_file(env_file) if env_file else {}
-        env.update({k: v for k, v in os.environ.items() if k.startswith("AZURE_DEVOPS_") and v})
-        resolved = SYNC_ENV.azure_settings(env)
+        resolved = SYNC_ENV.azure_settings(azure_env())
         org, project, repo = (resolved[k] for k in SYNC_ENV.AZURE_KEYS)
         if args.cmd == "org":
             if not org:

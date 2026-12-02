@@ -68,7 +68,7 @@ When everything passes, say so in one line: host, repo, token permissions (`api.
 
 ### Step 3 — Confirm the MCP server is live (GitHub, Azure DevOps)
 
-**Azure DevOps:** with `AZURE_DEVOPS_PAT` set the `azure-devops` server uses it; without one, its first call in a session opens a browser window for the Microsoft account sign-in. Tell the user before that call. `python3 .claude/tools/azure_repo.py env` prints the org, project and repo it resolved. If `mcp.configured` is true, use ToolSearch (`+azure-devops`) and make one read call: `repo_repository` with `action: "get"`, `repositoryId: <AZURE_DEVOPS_REPO>`, `project: <AZURE_DEVOPS_PROJECT>`. Report: repo reachable, or the failure. It runs `npx @azure-devops/mcp`, so Node.js must be installed. The PR skills read and post through this server (`pr-review`'s `references/azure-devops.md`).
+**Azure DevOps:** with `AZURE_DEVOPS_PAT` set the `azure-devops` server uses it; without one, its first call in a session opens a browser window for the Microsoft account sign-in. Tell the user before that call. `python3 .claude/tools/azure_repo.py env` prints the org, project and repo it resolved. If `mcp.configured` is true, use ToolSearch (`+azure-devops`) and make one read call: `repo_repository` with `action: "get"`, `repositoryId: <AZURE_DEVOPS_REPO>`, `project: <AZURE_DEVOPS_PROJECT>`. Report: repo reachable, or the failure. It runs `npx @azure-devops/mcp`, so Node.js must be installed. The PR skills read and post through this server (`pr-review`'s `references/azure-devops.md`). Git over an SSH origin the session cannot reach goes through `python3 .claude/tools/azure_repo.py git <dir> -- <git args>`, which uses the PAT over HTTPS.
 
 **GitHub:**
 
