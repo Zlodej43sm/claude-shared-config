@@ -1,6 +1,6 @@
 ---
 name: daily-status
-description: Prepare your daily stand-up status from your Claude Code session history, with your git activity as a second source - in one repo, or across a workspace folder of repos, even when that folder is not a git repo. Per ticket - the key, what the task is about, what was done, what is next - plus blockers and a 30-second version to read out. Default day is yesterday (on a day with no activity, the last active day before it); any past day can be asked for. Read-only; posts nothing. Use when asked for a "daily status", "stand-up update", "daily update", "what did I do yesterday" or "what did I do on <day>". Usage: /daily-status [yesterday | today | -N | YYYY-MM-DD | <weekday> | "last friday"] [--workspace=<root>] [--repo=<path>] [--author=<email>] [--no-jira]
+description: Prepare your daily stand-up status from your Claude Code session history, with your git activity as a second source - in one repo, or across a workspace folder of repos, even when that folder is not a git repo. Per ticket - the key, what the task is about, what was done, what is next - plus blockers and a 30-second Progress / Plan / Problems version to paste or read out. Default day is yesterday (on a day with no activity, the last active day before it); any past day can be asked for. Read-only; posts nothing. Use when asked for a "daily status", "stand-up update", "daily update", "what did I do yesterday" or "what did I do on <day>". Usage: /daily-status [yesterday | today | -N | YYYY-MM-DD | <weekday> | "last friday"] [--workspace=<root>] [--repo=<path>] [--author=<email>] [--no-jira]
 ---
 
 # daily-status — what I did, what I'll do next
@@ -100,7 +100,7 @@ down, a failing pipeline that is not yours. Otherwise "none".
 ## Step 4 — write the status
 
 Plain, short English, first person, past tense for Done and future for Next. No SHAs, file paths, line counts or
-branch names. Every ticket line, in Done, Next and the 30-second version, gives the key, then what the task is about
+branch names. Every ticket line in Done and Next gives the key, then what the task is about
 in a few words (the Jira summary cut short, or the session title), then what was done or comes next. Do not quote
 prompts: they can hold pasted Slack messages, customer data, names or secrets. Use the outcome only.
 
@@ -117,13 +117,17 @@ prompts: they can hold pasted Slack messages, customer data, names or secrets. U
 **Blockers**: <none | the blocker>.
 
 **30 seconds**
-> <Yesterday | On <weekday>> I <done, by ticket>. <Today> I'll <next>. <No blockers | blocker>.
+* Progress: <what was done, one item per task, separated by semicolons>.
+* Plan: <what comes next, same items>.
+* Problems: <what you wait on or what blocks you | None>.
 ```
 
-The **30 seconds** paragraph is at most 80 words, about 30 seconds read aloud. Name each ticket by key, a few words
-on what it is about, and what was done, for example "MORE-4404, the batch coupon update design, where I wrote the
-analysis and chose option A". When the reported day is not yesterday, say "On <weekday>". When it is today, Done is
-"so far today" and Next is "for the rest of the day".
+The **30 seconds** part is three bullets, at most 60 words in all, ready to paste into a stand-up thread. Each item
+names the task in a few plain words, without the ticket key, then what was done or comes next, for example
+"Progress: designed the batch coupon sync and agreed a staging load test with the DB team; documented API key
+requests". Past tense in Progress, plain verbs in Plan ("Finish …", "Check …"). Problems lists only what Blockers
+lists, said as what you are waiting on; otherwise "None". Keep it safe to share: no names of people outside the team,
+no customer data, no channel links, no numbers from production.
 
 End with one line: `Sources: <m> Claude sessions, <n> commits in <r> repo(s)<, Jira: <oauth|mcp|rest|not reached>>.`
 If any **Next** item came from steps 2–5 above rather than from `now.since`, add: "Next is inferred from open todos
