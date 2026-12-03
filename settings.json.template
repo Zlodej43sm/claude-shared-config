@@ -95,7 +95,6 @@
     "ask": [
       "Bash(*bb_post_comment.sh*)",
       "Bash(*gh_post_comment.sh*)",
-      "mcp__azure-devops__repo_pull_request_thread_write",
       "Bash(*jira_create_child.sh*)",
       "Bash(*mcp-run.py*)",
       "Bash(*env_exports.py*--value*)",

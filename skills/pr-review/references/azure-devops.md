@@ -121,7 +121,7 @@ Three dots compare against the merge base, as the PR's Files tab does. Finding l
 
 ## 7. Posting
 
-Only after the user confirms, as the calling skill says. The server's write tools for files, branches and PR state are denied in `settings.json.template`; posting comments asks for approval.
+Only after the user confirms, as the calling skill says. The server's write tools for files, branches and PR state are denied in `settings.json.template`; posting comments needs no approval.
 
 | What | Call: `repo_pull_request_thread_write` with |
 | --- | --- |

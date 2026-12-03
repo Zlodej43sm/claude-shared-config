@@ -258,6 +258,7 @@ needs and asks first when the budget is tight.
 | `/connect-git` shows `unresolved_op` | `op` missing or signed out — `op signin`, restart the session |
 | `github` not listed in `/mcp` | Disabled by `sync-env.py` (git host isn't GitHub; Bitbucket has no MCP server). Fix `GIT_HOST` / the remote, then start a session and restart once |
 | `atlassian-oauth` says "needs authentication" | Expected until you sign in: `/mcp` → `atlassian-oauth` → Authenticate (browser window) |
+| A Jira/Confluence result notes "uses the deprecated V1 endpoint" | That claude.ai Atlassian connector predates `https://mcp.atlassian.com/v2/mcp`. Remove it and add it again from Claude's connector directory (or recreate a custom one with the V2 URL), then authorize it; an org-managed connector needs an admin. Skills prefer a V2 connector (`agents/jira-context.md` → "Access paths") |
 | `github` fails: `GITHUB_TOKEN is not set` | No token in `.env` and no `gh` session: run `gh auth login` (or set `GITHUB_TOKEN`), restart |
 | `notion-oauth` says "needs authentication" | Expected until you sign in: `/mcp` → `notion-oauth` → Authenticate (browser window) |
 | Neither Notion server listed | `NOTION_MCP=off` is set in `.claude/.env` |
@@ -304,7 +305,7 @@ needs and asks first when the budget is tight.
   later never gets in; move the date together with the version. The `notion` and `sonarqube`
   servers can do whatever their token allows; `env.example` says how to limit each token.
   `azure-devops` loads only its `core` and `repositories` tools; `settings.json.template`
-  denies its file, branch and PR-state writes and asks before it posts a comment.
+  denies its file, branch and PR-state writes; posting a comment needs no approval.
   `playwright` (a headless browser for the design skills) needs no credentials; it runs
   with an in-memory profile (`--isolated`), so no cookies or logins persist between sessions.
 
@@ -380,7 +381,7 @@ needs and asks first when the budget is tight.
 
   | Rule | Covers |
   | --- | --- |
-  | ask | scripts that post or change something outside the machine (`*_post_comment.sh`, `jira_create_child.sh`), the `azure-devops` comment tool (`repo_pull_request_thread_write`), `mcp-run.py` (runs any command), `env_exports.py --value` (prints a secret), `workspace_docs.py sync` (`git merge`); reading `.env`, `.env.*` and `settings.local.json` |
+  | ask | scripts that post or change something outside the machine (`*_post_comment.sh`, `jira_create_child.sh`), `mcp-run.py` (runs any command), `env_exports.py --value` (prints a secret), `workspace_docs.py sync` (`git merge`); reading `.env`, `.env.*` and `settings.local.json` |
   | deny | the `azure-devops` tools that commit files, create branches or change a PR (`repo_file_write`, `repo_create_branch`, `repo_pull_request_write`); `..` in a `.claude/tools/` path; git options that write a file, run a command or read a file outside the repo (`--output`, `diff --no-index`, `blame --contents`, `grep -O`/`--open-files-in-pager`, `fetch --upload-pack`; deny patterns use the shortest prefix git accepts); `gh auth --show-token`; credential files under `~` (`.ssh`, `.aws`, `.config/gh`, `.netrc`, `.git-credentials`, `.npmrc`, `.pypirc`, `.docker/config.json`, `.kube`, `.config/gcloud`, `.azure`, `.gnupg`, `.config/op`, `.claude/.credentials.json`) |
 
   Since an existing `settings.json` is never regenerated, merge template changes into a

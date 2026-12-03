@@ -31,6 +31,7 @@ Nothing is required. `JIRA_BASE_URL` picks the site (else the first site from `g
 Try the paths in this order and record which one produced each result (`oauth`, `mcp` or `rest`):
 
 1. **Hosted Atlassian MCP (browser sign-in, no API token).** Any connector that exposes `getJiraIssue` and `getConfluenceContent`: `mcp__atlassian-oauth__*`, `mcp__claude_ai_Atlassian_MCP__*`, a plugin-provided connector (`mcp__plugin_<name>_atlassian__*`), or a claude.ai connector with an id-style prefix (`mcp__<uuid>__getJiraIssue`). If the tools are deferred, load them with ToolSearch (query `getJiraIssue getConfluenceContent`). Pass `cloudId` = the site hostname of `$JIRA_BASE_URL` (e.g. `example.atlassian.net`); without `JIRA_BASE_URL`, call `getAccessibleAtlassianResources` once and use its first site.
+   **Endpoint version.** Atlassian's hosted MCP endpoint is `https://mcp.atlassian.com/v2/mcp`. A connector whose server instructions say it runs on a deprecated V1 endpoint (`/v1/mcp/…`) stops working when Atlassian removes that endpoint. Among signed-in hosted connectors, use a V2 one first: `mcp__atlassian-oauth__*` (its URL is in `.mcp.json`), then any claude.ai or plugin connector whose server instructions announce no deprecation. Use a V1 connector only when no V2 connector works, and then add this line to "Notes for the caller": `Atlassian connector <name> uses the deprecated V1 endpoint: remove it and add it again from Claude's connector directory (official connector) or recreate it with https://mcp.atlassian.com/v2/mcp (custom connector), then authorize it; if the organization manages it, ask an admin.` A V2 connector that lists only `authenticate` is not signed in: name it in the same note so the user can sign in to it.
 2. **API-token Atlassian MCP** — `mcp__atlassian__*`, only when `JIRA_EMAIL` and `JIRA_API_TOKEN` are set.
 3. **REST fallback** — only when `JIRA_EMAIL` and `JIRA_API_TOKEN` are set: `<project_root>/.claude/tools/atlassian_fetch.py` returns clean Markdown as JSON:
    - `python3 <project_root>/.claude/tools/atlassian_fetch.py jira <KEY>` → `{key, summary, status, priority, assignee, description, subtasks[], comments[] (last 5), issue_links[], remote_links[]}`
@@ -42,6 +43,8 @@ Move to the next path when the path's tools are missing, need sign-in, error, or
 ## Step 2 — Fetch the Jira ticket
 
 **Hosted MCP (path 1):** `getJiraIssue` with `{cloudId, issueIdOrKey: <ticket_key>, view: "evidence", responseContentFormat: "markdown"}` gives summary, status, priority, assignee, description, subtasks and issue links. Comments: `listJiraIssueComments` (`orderBy: "-created"`, `maxResults: 5`) when present. Remote links: `getJiraIssueRemoteIssueLinks` when present. Otherwise use `discover` to find the operation by goal ("list comments of an issue", "remote links of an issue") and `executeRead({name, cloudId, inputs})`; skip a section if no such operation exists.
+
+**Custom fields (every path).** Acceptance criteria, definition of done and similar text often live in custom fields (`customfield_NNNNN`) that the default field set leaves out. Request every field with its display name: hosted `getJiraIssue` with `fields: ["*all"]` and `expand: "names"` (when it has no `view` parameter, or `view` omits custom fields); API-token `mcp__atlassian__jira_get_issue` with `fields: "*all"` and `use_display_names: true`; JQL with `fields: "*all"`. Keep every non-empty custom field whose name reads as acceptance criteria, definition of done, requirements or test notes, in full, under "Acceptance Criteria" below; list the other non-empty text custom fields by name only.
 
 **API-token MCP (path 2):**
 
@@ -157,6 +160,9 @@ Source: <hosted MCP | API-token MCP | REST fallback | mixed>
 
 ## Description
 <full Markdown description, no truncation>
+
+## Acceptance Criteria
+<field display name (customfield id)>: <full Markdown text, no truncation>   (one block per field; write "none found in description or custom fields" if none)
 
 ## Subtasks
 <key> · <status> · <summary>   (one per line; omit section if none)
