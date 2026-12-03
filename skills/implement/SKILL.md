@@ -59,7 +59,8 @@ Tell the user: "Context fetched — Jira ticket, Confluence docs, and project st
 - **Planning standard.** If the root `CLAUDE.md`, or a doc it routes "plan a ticket" / `/implement` to, names a plan standard, pass its absolute path; otherwise `none`.
 - **Open PR and its review.** If the current branch (or the ticket key) already has an open PR, look it up with the project's git-host tools (`/connect-git` sets them up) and fetch every review comment, with its file, line, author and whether it was answered. Pass them to the planner as `open_review`. The plan gives each one a verdict (still applies / gone with the redesign / already covered by `<test>`), and the tasks fix the ones that still apply. Re-planning without them repeats what the reviewer already asked.
 - **Code index.** If `<project_root>/docs/code-index/README.md` exists (built by `/workspace-docs code-index`), run `workspace_docs.py status` and regenerate the target repos' index when it says `CODE INDEX behind` (`workspace_docs.py code-index --repos <repos>`); pass the README path as `code_index`, else `none`. The planner searches it before it lists any new symbol.
-- **plan_dir.** `<project_root>/.claude/plans` for a single repo; in a workspace, the location the planning standard names, else `<first target repo>/.claude/plans`.
+- **Ticket branch.** In every target repo, work on a local branch named for the ticket, in the repo's own checkout. Never use a git worktree, and never put plans in the shared Claude config. Follow the repo's branch naming (its `CLAUDE.md` or existing branches), else `feature/<KEY>-<slug>`. If the branch exists, switch to it. Otherwise `git fetch origin` and `git switch -c <branch> --no-track origin/<default branch>`. The base is a different branch only when the user names one. If tracked files have uncommitted changes, stop and ask; untracked files carry over. Record the branch, base and repos in the plan header (`Branch:`).
+- **plan_dir.** `<first target repo>/.claude/plans`, or the location the planning standard names. The plan stays local: if `git check-ignore .claude/plans/x.md` finds no rule, add `/.claude/` to that repo's `.git/info/exclude`, never to a tracked `.gitignore`.
 
 ## Step 2 — Generate the plan via `feature-planner` agent
 
@@ -158,6 +159,6 @@ Delete the plan file and tell the user the plan has been discarded.
 - **No code before approval.** Step 4 (writing production code) must never start without an explicit user approval from Step 3.
 - **No skipping context.** Even if you think you know what the ticket is about, always spawn the `jira-context` agent. The plan quality depends on the full Confluence content.
 - **No token leaks.** Credentials are read from `.env`; never echo them or include them in subagent prompts.
-- **No git mutations.** No `git commit`, `git push`, `git checkout` unless the user explicitly asks after implementation.
+- **No other git mutations.** Creating or switching to the ticket branch (Step 1b) is the only one. No `git commit`, `git push`, `git worktree`, or a checkout of any other branch, unless the user explicitly asks after implementation.
 - **No review request on the user's behalf.** Never mark a PR ready, request reviewers or post in a review channel: the user does it after their own check.
 - **No inventing file paths.** The `feature-planner` agent confirms paths via Read/Glob. Trust its output.
