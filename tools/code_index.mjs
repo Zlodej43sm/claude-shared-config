@@ -47,12 +47,12 @@ const MAX_CHUNK = 4096;
 const BODY_BUDGET = 3100;
 const MAX_LINE = 260;
 const TODAY = new Date().toISOString().slice(0, 10);
-const SRC_EXT = /\.(tsx?|jsx?|mjs|cjs|mts|cts|kt|kts|java|swift|py|go)$/;
+const SRC_EXT = /\.(tsx?|jsx?|mjs|cjs|mts|cts|kt|kts|java|swift|py|go|php)$/;
 const SKIP_DIRS = new Set(['node_modules', 'dist', 'build', 'out', 'coverage', 'vendor', 'Pods', 'examples', 'example',
   '__tests__', '__mocks__', '__fixtures__', 'fixtures', 'mocks', 'test', 'tests', 'androidTest', 'testFixtures',
-  'testDebug', 'testRelease', 'e2e', 'cypress', 'generated', 'storybook-static', 'migrations']);
-const SKIP_FILE = /(\.(test|spec|stories|story|e2e|d)\.[a-z]+$|\.min\.js$|\.config\.[cm]?[jt]s$|(^|\/)(Test|.*Tests?)\.(kt|java|swift)$|_test\.go$|(^|\/)test_[^/]+\.py$|\.kts$)/;
-const MANIFEST = /(^|\/)(package\.json|build\.gradle(\.kts)?|libs\.versions\.toml|requirements[^/]*\.txt|pyproject\.toml|go\.mod|Package\.swift|Podfile)$/;
+  'testDebug', 'testRelease', 'e2e', 'cypress', 'generated', 'storybook-static', 'migrations', 'Tests', 'DoctrineMigrations', 'public']);
+const SKIP_FILE = /(\.(test|spec|stories|story|e2e|d)\.[a-z]+$|\.min\.js$|\.config\.[cm]?[jt]s$|(^|\/)(Test|.*Tests?)\.(kt|java|swift|php)$|_test\.go$|(^|\/)test_[^/]+\.py$|\.kts$)/;
+const MANIFEST = /(^|\/)(package\.json|build\.gradle(\.kts)?|libs\.versions\.toml|requirements[^/]*\.txt|pyproject\.toml|go\.mod|Package\.swift|Podfile|composer\.json)$/;
 const extraSkip = args.exclude ? new RegExp(args.exclude) : null;
 
 const git = (...gitArgs) => {
@@ -286,7 +286,7 @@ function tsFile(path, text) {
   return { symbols, imports };
 }
 
-// ---------------------------------------------------------------- Kotlin, Java, Swift, Python, Go
+// ---------------------------------------------------------------- Kotlin, Java, Swift, Python, Go, PHP
 const argNames = (raw) =>
   raw === undefined ? '…' : clip(raw.split(',').map((part) => part.replace(/@\w+(\([^)]*\))?/g, '').trim().replace(/^(vararg|val|var|_)\s+/, '').split(/[:=\s]/)[0]).filter(Boolean).join(', '), 100);
 const KT_MODS = /^((public|internal|protected|open|abstract|sealed|data|enum|inline|value|annotation|suspend|override|operator|infix|tailrec|external|const|lateinit|inner|companion|actual|expect|fun)\s+)*$/;
@@ -349,6 +349,14 @@ function patternFile(path, text) {
       }
       const type = text.match(/^type\s+([A-Z]\w*)\s+(struct|interface|\w+)/);
       if (type) add(type[2] === 'interface' ? 'ifc' : type[2] === 'struct' ? 'struct' : 'type', type[1], '', line);
+    } else if (/\.php$/.test(path)) {
+      const type = text.match(/^(?:(?:abstract|final|readonly)\s+)*(class|interface|trait|enum)\s+(\w+)/);
+      if (type) owner = add({ class: 'class', interface: 'ifc', trait: 'trait', enum: 'enum' }[type[1]], type[2], '', line);
+      const fn = text.match(/^function\s+&?(\w+)\s*\(([^)]*)\)?/);
+      if (fn) add('fn', fn[1], `(${argNames(fn[2]?.replace(/\$/g, ''))})`, line);
+      const method = text.match(/^\s+(?:(?:abstract|final|static)\s+)*public\s+(?:static\s+)?function\s+&?(\w+)/)
+        ?? text.match(/^\s+(?:static\s+)?function\s+&?(\w+)/);
+      if (method && !method[1].startsWith('__')) member(method[1], line);
     }
   });
   for (const symbol of symbols) if (symbol.members.length) symbol.sig += ` {${list(symbol.members, 14)}}`;
@@ -378,7 +386,15 @@ const depLines = [];
 for (const [path, text] of [...files].filter(([path]) => MANIFEST.test(path)).sort(([a], [b]) => a.localeCompare(b))) {
   const deps = [];
   const workspace = (name) => (workspacePackages[name] && workspacePackages[name] !== repoName ? ` (workspace: \`docs/code-index/${workspacePackages[name]}/README.md\`)` : '');
-  if (path.endsWith('package.json')) {
+  if (path.endsWith('composer.json')) {
+    let json;
+    try { json = JSON.parse(text); } catch { continue; }
+    for (const field of ['require', 'require-dev']) {
+      const names = Object.entries(json[field] ?? {}).map(([name, version]) => `${name}@${version}`);
+      if (names.length) deps.push(`- ${field}: ${names.join(', ')}`);
+    }
+    if (json.name) deps.unshift(`- package: \`${json.name}\``);
+  } else if (path.endsWith('package.json')) {
     let json;
     try { json = JSON.parse(text); } catch { continue; }
     for (const field of ['dependencies', 'peerDependencies', 'devDependencies']) {
@@ -539,7 +555,7 @@ if (!indexPages.length) {
   write('README.md', {
     summary: `${repoName} code index — no source files in a supported language`,
     keywords: ['code index', repoName], verified: TODAY, ref: args.ref, commit: sha, symbols: 0, files: 0, chunks: 0,
-  }, `${intro}\nNo source files in a supported language (TS/JS, Kotlin, Java, Swift, Python, Go).\n`);
+  }, `${intro}\nNo source files in a supported language (TS/JS, Kotlin, Java, Swift, Python, Go, PHP).\n`);
 }
 
 console.log(JSON.stringify({ repo: repoName, ref: args.ref, commit: sha, symbols: symbolCount, files: parsed.size, chunks: written.length }));
