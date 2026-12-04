@@ -258,7 +258,7 @@ needs and asks first when the budget is tight.
 | `/connect-git` shows `unresolved_op` | `op` missing or signed out — `op signin`, restart the session |
 | `github` not listed in `/mcp` | Disabled by `sync-env.py` (git host isn't GitHub; Bitbucket has no MCP server). Fix `GIT_HOST` / the remote, then start a session and restart once |
 | `atlassian-oauth` says "needs authentication" | Expected until you sign in: `/mcp` → `atlassian-oauth` → Authenticate (browser window) |
-| A Jira/Confluence result notes "uses the deprecated V1 endpoint" | That claude.ai Atlassian connector predates `https://mcp.atlassian.com/v2/mcp`. Remove it and add it again from Claude's connector directory (or recreate a custom one with the V2 URL), then authorize it; an org-managed connector needs an admin. Skills prefer a V2 connector (`agents/jira-context.md` → "Access paths") |
+| A Jira/Confluence result notes "uses the deprecated V1 endpoint" | That claude.ai Atlassian connector predates `https://mcp.atlassian.com/v2/mcp`. Remove it and add it again from Claude's connector directory (or recreate a custom one with the V2 URL), then authorize it; an org-managed connector needs an admin. Skills use a V2 connector first and ask you to sign in to it when it is not signed in; V1 is a last resort (`agents/jira-context.md` → "Access paths") |
 | `github` fails: `GITHUB_TOKEN is not set` | No token in `.env` and no `gh` session: run `gh auth login` (or set `GITHUB_TOKEN`), restart |
 | `notion-oauth` says "needs authentication" | Expected until you sign in: `/mcp` → `notion-oauth` → Authenticate (browser window) |
 | Neither Notion server listed | `NOTION_MCP=off` is set in `.claude/.env` |

@@ -64,8 +64,9 @@ Skip with `--no-jira`. Take the keys from `tickets`, plus keys in plan file name
 worked on it.
 
 Fetch each key's summary and status in parallel, using the access order in `agents/jira-context.md` → "Access
-paths" (hosted Atlassian MCP `getJiraIssue`, then `mcp__atlassian__jira_get_issue`, then
-`python3 .claude/tools/atlassian_fetch.py jira <KEY>`). Only the summary and status are needed. If no path works,
+paths" (hosted Atlassian MCP `getJiraIssue` on a V2 connector, then `mcp__atlassian__jira_get_issue`, then
+`python3 .claude/tools/atlassian_fetch.py jira <KEY>`). If the V2 connector is not signed in, ask the user to sign in
+to it first, as "Endpoint version" there says; use a V1 connector only when they cannot. Only the summary and status are needed. If no path works,
 take what the task is about from the session titles, then branch names and commit subjects, and end the status with
 "Jira not reached — ticket descriptions are guessed from session titles and commits."
 
