@@ -1,6 +1,6 @@
 ---
 name: pr-review
-description: Review a Bitbucket, GitHub or Azure DevOps PR (by number, URL, or branch) — parses the PR title and description for every Jira ticket and Confluence link, batch-fetches them all in one structured preflight pass to build a base logic understanding, asks targeted clarifying questions about cross-service dependencies before the review starts, then delegates to the pr-reviewer subagent for a thorough structured review.
+description: Review a Bitbucket, GitHub or Azure DevOps PR (by number, URL, or branch) — parses the PR title and description for every Jira ticket and Confluence link, batch-fetches them all in one structured preflight pass to build a base logic understanding, asks targeted clarifying questions about cross-service dependencies before the review starts, then delegates to the pr-reviewer subagent for a thorough structured review, and ends by offering the next action (fix, push, then reply; reply only; post findings).
 ---
 
 # pr-review — entry point for Bitbucket/GitHub/Azure DevOps PR review
@@ -13,6 +13,7 @@ You are the entry point. Your job, in order:
 4. **Summarize** — present a structured context block and detect cross-service signals.
 5. **Clarify** — if cross-service signals are found and no `related_repos` were provided, ask the user for repo paths or doc references **before** the review starts.
 6. **Delegate** — pass the pre-fetched context to the `pr-reviewer` subagent so it never re-fetches the same data.
+7. **Offer the next action** — end with one question: fix, push, then reply / reply only / post findings / nothing (Step 5).
 
 Do **not** fetch the PR diff, classify files, or write the review yourself. The subagent owns all of that.
 
@@ -332,6 +333,8 @@ From `.claude/reviews/pr-<PR_ID>.md`, extract every `Cx` finding header and body
 
 **Comment body transformation:** post the body alone, in plain text, so it reads like a comment the user wrote: drop the header (`Cx`, path:line, emoji, severity) and the `PR line:` / `PR file:` link line, since the comment already sits on that line; keep `Same pattern:` and `To fix (not in the PR):` links and any `suggestion` block. Strip any meta-framing, bold, headings and "How it can fail" / "Solution proposal" labels.
 
+**Skip what a reviewer already said.** A finding the review lists under `## Already flagged` (or one that says "same point as <reviewer>'s comment") is not posted again: it only adds noise to the thread. When the user is the PR author, "post" / "post all" usually means *answer the reviewers*, not *add review comments to my own PR*. If every finding is already flagged, or the user is the author, do not post findings; go to Step 5 and ask how to answer instead.
+
 **Pick and confirm before posting.** Propose only the `blocking`, `should-fix`, `test-gap` and `question` findings; leave `suggestion` and `nit` out unless the user names them. Show the exact text of each proposed comment and post only the ones the user keeps, with the user's edits. The user reviews the code themself; this step only saves typing.
 
 ### 3b.5 — Gate: fetch the PR diffstat
@@ -444,12 +447,43 @@ Do this **after** writing the review file. If `related_repos` was already provid
 
 ---
 
+## Step 5 — Offer the next action (always, at the end)
+
+Close every PR-mode review with **one** `AskUserQuestion` that offers the concrete next steps, so the user picks one instead of typing "post all" and leaving you to guess. Ask it after Step 4 and after the review file is written. In local mode, offer only "fix locally" and "nothing".
+
+**Who is asking.** The user is the PR author when `pr.json`'s `author` equals `git config user.name` (compare case-insensitively; with GitHub, also the login). If you can't tell, offer both sets of options.
+
+**Author, with open reviewer comments** (the review's `## Reviewer Comments` has a `→ Fix` or `→ Reply` verdict). Offer these options:
+
+| Option | What happens |
+|---|---|
+| **Fix, push, then reply** (recommended when any verdict is `Fix`) | Run `/answer-pr-comments <pr> --fix` (the same reviewer name filter, if any). It edits on the checked-out source branch, runs the checks, shows the diff and replies, and commits, pushes and posts after one confirmation. The reply then names the real pushed sha. |
+| **Reply now, fix later** | `/answer-pr-comments <pr>`: replies only ("Agreed, will drop X in this PR"). Never use "Fixed" or "Dropped in <sha>" wording in this case. |
+| **Push back** | Only when the review's verdict on a comment is "disagree". Post the drafted reply with its evidence, through `/answer-pr-comments <pr>`. |
+| **Nothing for now** | Stop. The review file holds the draft replies. |
+
+**Not the author** (a review of someone else's PR):
+
+| Option | What happens |
+|---|---|
+| **Post the new findings** (recommended when there are `blocking` / `should-fix` findings) | Step 3, with its skip-already-flagged and pick-and-confirm rules. |
+| **Post all findings, including suggestions and nits** | Step 3 with every finding not already flagged. |
+| **Re-run with related repos** | Step 4's command, when the review has open cross-service questions. |
+| **Nothing for now** | Stop. |
+
+**Self-learning.** When the project keeps a review-lessons loop (its or the workspace-root `CLAUDE.md` points to review-lesson or reviewer-profile docs), mention in the same question, or as a short note after the chosen action, that this round's comments are to be logged and turned into rules there. `/answer-pr-comments --fix` already does this in its F6 step 4. For the other options, offer it as a follow-up.
+
+Before offering "Fix, push, then reply", check that the PR's branch is the one checked out in the local clone and that it is not behind origin. If it is not checked out, say which branch to check out and offer the option anyway.
+
+---
+
 ## What NOT to do
 
 - **No inline bash/python.** All executable logic lives in `.claude/tools/` (for `host=azure`, plus the `azure-devops` MCP calls in Azure §2–§7). If you need a new operation, call an existing tool or ask the user to create one — do not embed code in this skill.
 - **No diff fetching.** The diff, diffstat, commits, and file reads belong to the subagent (for `host=azure` it reads them from the local clone; you only fetch the commits into it, Azure §3).
 - **No double-fetching.** Pass `PREFETCHED_CONTEXT` to the subagent verbatim; never re-fetch.
-- **No git mutations.** Only `git branch --show-current` (read-only), and for `host=azure` the `git fetch` of Azure §3, which updates remote-tracking refs only.
+- **No git mutations.** Only `git branch --show-current` (read-only), and for `host=azure` the `git fetch` of Azure §3, which updates remote-tracking refs only. Fixes, commits and pushes happen only through `/answer-pr-comments --fix`, chosen in Step 5, and that skill asks for its own confirmation.
+- **No "Fixed in <sha>" before the push.** A reply that names a change is posted only after that change is on the PR's branch.
 - **No token leaks.** Never put credentials in the subagent prompt; the subagent re-reads `.env`.
 - **No posting without line verification.** Never call `bb_post_comment.sh`/`gh_post_comment.sh` with `--line`, or create an Azure DevOps line comment, before running Step 3c.
 - **No re-reviewing.** If the subagent returned a review, your job is done.
