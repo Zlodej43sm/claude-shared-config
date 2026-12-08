@@ -62,13 +62,13 @@ Generic. Run it before opening a PR and after every push; `backend-review` uses 
 
 ## 6. Code organisation and readability
 - One job per function; pure helpers with their own tests where the project keeps them, else the SKILL.md §10 default (`helpers/`); trivial single-use logic inline?
-- No comments for intent or restating code; only DB/library quirks?
+- No comments added (JSDoc or line comments): every reason carried by a name (function, constant, variable, test title), and a comment kept only where a reviewer asked for one?
 - Touched types and signatures brought up to the standards; untouched code left alone; dead code from the change removed: for every removed or migrated call, each removed symbol grepped, and a class, repository or client left with no members deleted with its wiring, mocks and fixtures ("Can this file be removed?")?
 - Every extracted function or file reused, test-worthy or a named domain conversion (otherwise inlined)? Shared constants and error classes generic, not per route or per flow? No magic literals in conditions; lists and types derived from one `as const` dictionary?
 - Lookup maps built only from the rows they are read with, not from merged result sets?
 - Each new file, module or split function: would reusing or replacing a type have fixed the same problem? A new module only for logic that differs, never for a caller that sends fewer fields; a structure agreed in an earlier review kept?
 - A rule a sibling module already implements (expiry, eligibility window) moved to one shared helper in `helpers/` with its own test, not copied; a helper used from one place inlined?
-- A helper, provider or client imports no method contract type (`<Method>Request`): it declares the fields it reads inline, all mandatory, and the model does the missing-value checks? A needed type in the project's types file, not at the top of a model or helper? No helper for a primitive comparison; counts checked by truthiness?
+- A helper, provider or client imports no method contract type (`<Method>Request`): it declares the fields it reads inline, all mandatory, and the model does the missing-value checks? A needed type in the project's types file, not at the top of a model or helper? No helper for a primitive comparison; counts checked by truthiness? An object parameter that callers build is a named `<Function>Params` in the layer's types file, never `Parameters<typeof fn>[0]` or a second copy of the shape?
 - Exported list constants typed `readonly T[]` and copied into responses? Constant names state what the set holds (`COUNTRIES_WITHOUT_<FEATURE>`)?
 - No lookup table between enums whose values match (pass through, handle the exception, one test over the source enum)? In a composite: assertions decide and read through the repositories (a query only when shared or composing reads; "absent" errors → `null` in the repository), pure conversions in util, constants in the constants file, request and response types from the types package?
 

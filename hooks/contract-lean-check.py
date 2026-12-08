@@ -16,7 +16,11 @@ Checked on added lines only:
   (constants live in the layer's `constants.ts`);
 - a new `.feature` step that asserts a schema validation error (`… -> <field> Required`);
 - a new `.feature` scenario title that names an input detail (a different case,
-  whitespace) or a caller's lookback window: titles state the rule.
+  whitespace) or a caller's lookback window: titles state the rule;
+- a comment line in a `.ts` / `.js` file, tests included (`//`, `/* … */`, JSDoc):
+  names carry the reason; tool directives (`eslint-…`, `@ts-…`, `/// <reference`) pass;
+- `Parameters<typeof …>` in source code: an object parameter its callers build is a
+  named `<Function>Params` type in the layer's types file.
 
 Commit: the staged files against the merge base with the remote default
 branch, so a line put back as it was on the base is not flagged. Push: the
@@ -75,6 +79,9 @@ TOP_LEVEL_CONSTANT = re.compile(r"^(export\s+)?const\s+[A-Z][A-Z0-9_]{2,}\b")
 EMPTY_CLASS = re.compile(r"^\s*(export\s+)?(default\s+)?class\s+\w+[^{]*\{\s*\}\s*;?\s*$")
 SCENARIO_TITLE = re.compile(r"^\s*Scenario( Outline)?:")
 SCHEMA_ERROR_STEP = re.compile(r"error message:\s*\".*->\s*\w+\s+(Required|Invalid\b[^\"]*)\"")
+COMMENT_LINE = re.compile(r"^\s*(//|/\*|\*(\s|/|$))")
+TOOL_DIRECTIVE = re.compile(r"^\s*(//\s*(eslint|@ts-|prettier-ignore|istanbul|c8)|///\s*<reference|/\*\s*(eslint|istanbul|c8|prettier-ignore))")
+DERIVED_PARAMS = re.compile(r"\bParameters<typeof\s")
 TITLE_DETAIL = re.compile(
     r"\b(different|upper|lower|mixed)[- ]?case\b|\bcase[- ]insensitive|"
     r"\b(trailing|leading) (space|whitespace)|\bwhitespace\b|\blookback\b",
@@ -92,6 +99,8 @@ def findings_from_diff(diff):
         if not line.startswith("+") or line.startswith("+++"):
             continue
         text = line[1:]
+        if path.endswith((".ts", ".js")) and COMMENT_LINE.match(text) and not TOOL_DIRECTIVE.match(text):
+            findings.append(f"{path}: comment added; give the reason a name and delete it — {text.strip()[:80]}")
         if "__tests__" in path:
             if path.endswith(".test.ts") and TEST_EACH_NAMED.search(text):
                 findings.append(f"{path}: it.each over a named list; inline the cases — {text.strip()[:80]}")
@@ -108,6 +117,8 @@ def findings_from_diff(diff):
             findings.append(f"{path}: constant declared outside a constants file — {text.strip()[:80]}")
         if CONTRACT_OWNERS.search(path) and CONTRACT_IMPORT.search(text):
             findings.append(f"{path}: imports a method contract; declare the fields it reads inline — {text.strip()[:80]}")
+        if DERIVED_PARAMS.search(text):
+            findings.append(f"{path}: parameter type derived with Parameters<typeof …>; name it in the layer's types file — {text.strip()[:80]}")
         if EMPTY_CLASS.match(text):
             findings.append(f"{path}: class with an empty body; if a migration left it, delete it with its wiring and mocks — {text.strip()[:80]}")
         if ".describe(" in text:
@@ -143,7 +154,7 @@ def main():
     findings = findings_from_diff(diff)
     if not findings:
         return
-    reason = "Lean-contract check found:\n- " + "\n- ".join(findings[:15]) + "\n" + DOC_HINT
+    reason = "Lean-code check found:\n- " + "\n- ".join(findings[:15]) + "\n" + DOC_HINT
     print(
         json.dumps(
             {

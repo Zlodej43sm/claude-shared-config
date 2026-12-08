@@ -32,7 +32,7 @@ For every new type, constant, helper, error value, regex, message and doc senten
 
 ## Step 4 — inventory and the extra
 Build one table: `behaviour → where it is implemented (each layer) → which tests prove it (each level)`, with every input rule, value format and error mapping. Each acceptance criterion keeps at least one proof at the level the plan or the project's rules require.
-Code (`backend-implementation` §11): one rule enforced in several places (keep the edge); single-use files, wrappers, types and helpers; values returned twice; options, dependencies or exports nothing uses; exports only for tests.
+Code (`backend-implementation` §7 and §11): comments the change adds (`git diff <base> -U0 | grep -E '^\+\s*(//|/\*|\*)'`, JSDoc included): give each reason a name (a function, constant or variable) and delete the comment; an object parameter spelled twice or derived with `Parameters<typeof fn>`: one named type in the layer's types file; one rule enforced in several places (keep the edge); single-use files, wrappers, types and helpers; values returned twice; options, dependencies or exports nothing uses; exports only for tests.
 Tests (`test-design`):
 - One format asserted in several files: keep the exact shape at the level that owns it; elsewhere assert which value was used (a call with the builder's output, a count).
 - An outer level repeating every outcome of an inner unit: keep one test per outcome kind the outer layer maps, plus what the project's rules require there.
