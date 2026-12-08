@@ -26,6 +26,16 @@ Every command in the plan has been run once before it is written down.
    marked differently.
 4. Read the last demo the team gave in this repo or a sibling (a `docs/DEMO.md` or an earlier demo folder), if
    one exists, and follow its layout and tone.
+5. Collect the demo entry (the row the team's demo list asks for), from the ticket(s) shown in the demo
+   (`jira_get_issue` with `fields=summary,parent,assignee` and `include=remote_links`):
+   - **Initiative**: the parent epic of each ticket, as `<EPIC-KEY> <epic summary>`. With several epics, list
+     each once. No ticket or no parent: the product area from the repo's docs.
+   - **Demo Item**: one short line in plain words naming what the audience will see (not the raw ticket title).
+   - **Who**: the presenter (`git config user.name`), then anyone else who built a part that is shown (the
+     tickets' assignees), as `Name (presenter), Name`. Skip "Unassigned".
+   - **Issue and Documentation Links**: full URLs as Markdown links - each ticket and its epic
+     (`$JIRA_BASE_URL/browse/<KEY>`), the PR(s), the Confluence pages in the tickets' remote links and
+     description, and repo docs that explain the change. A link must exist; never build one you did not see.
 
 ## Step 2 — choose the steps
 
@@ -62,6 +72,8 @@ One self-contained `schema.html` holding one or more slides:
 `DEMO.md` next to `schema.html`, in this shape:
 
 1. Title with the ticket and PR, two sentences on what the audience will see, and how to open the pictures.
+   Then **Demo entry**: a one-row table `Initiative | Demo Item | Who | Issue and Documentation Links` from
+   Step 1.5, ready to paste into the team's demo list (several links in one cell, separated by `<br>`).
 2. **Before the demo** (5 minutes before): numbered, copy-paste commands, including one-time setup and the dry run.
 3. **Run it**: a table `Step | Terminal | Command | You should see`.
 4. **Speech (about N minutes)**: each part starts with a bold cue in brackets naming the slide or the step
@@ -77,7 +89,7 @@ five words or drop it).
 
 - `--out`, else the repo's own demo convention (for example `docs/DEMO.md` with its pictures), else
   `.claude/demos/<ticket-or-branch-slug>/` (local, not part of the PR).
-- Report the paths, the dry-run result per step, and anything the presenter must do by hand (a missing `.env`
+- Report the paths, the demo entry row, the dry-run result per step, and anything the presenter must do by hand (a missing `.env`
   value, a service to start).
 
 ## What not to do
