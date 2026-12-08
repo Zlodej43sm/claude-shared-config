@@ -17,7 +17,7 @@ eval "$(python3 .claude/tools/env_exports.py)"
 
 ## Step 1 — Gather context (read, don't guess)
 
-- The PR (number or branch): base branch, current title and body, commits. GitHub: `gh api repos/<owner>/<repo>/pulls/<n>`. Bitbucket: the `bb_pr_fetch.sh` tool.
+- The PR (number or branch): base branch, current title and body, commits. GitHub: `gh api repos/<owner>/<repo>/pulls/<n>`. Bitbucket: the `bb_pr_fetch.sh` tool. Azure DevOps: the `azure-devops` MCP server, `repo_pull_request` with `action: "get"` (`python3 .claude/tools/azure_repo.py parse-url <url>` gives the coordinates).
 - The diff against the base: `git diff --stat <base>...<head>`, then read the important files.
 - The ticket `$JIRA_WORKSPACE-<n>`, from the branch name or title. Use `/get-jira-task` when the reason for the change isn't clear from the code.
 - Linked PRs (same ticket, stacked branches) and the deploy or merge order between them.
@@ -78,6 +78,14 @@ PY
     -X PUT -H "Content-Type: application/json" --data @"$WORK_DIR/bitbucket.json" \
     "https://api.bitbucket.org/2.0/repositories/$BITBUCKET_WORKSPACE/$BITBUCKET_REPO_SLUG/pullrequests/<id>"
   ```
+- Azure DevOps: the `azure-devops` MCP server reads PRs, but its PR write tools are denied in `settings.json.template`, so post with the Azure CLI (`az` with the `azure-devops` extension). The `@` form reads a value from a file, so no text passes through the shell:
+  ```bash
+  WORK_DIR="<path printed above>"
+  AZURE_DEVOPS_EXT_PAT="$AZURE_DEVOPS_PAT" az repos pr update --id <id> \
+    --org "https://dev.azure.com/$AZURE_DEVOPS_ORG" \
+    --title @"$WORK_DIR/title.txt" --description @"$WORK_DIR/body.md"
+  ```
+  To open a PR: `az repos pr create --draft --org "https://dev.azure.com/$AZURE_DEVOPS_ORG" --project "$AZURE_DEVOPS_PROJECT" --repository <repo> --source-branch <branch> --target-branch <default branch> --title @"$WORK_DIR/title.txt" --description @"$WORK_DIR/body.md"`. Check for the token with `[ -n "$AZURE_DEVOPS_PAT" ]`, not with the names `env_exports.py` prints: it prints no line for a secret the session already holds. Without `AZURE_DEVOPS_PAT`, drop the `AZURE_DEVOPS_EXT_PAT=` prefix; `az` then needs a sign-in in this session. Check it with `az account show`. If it fails, ask the user to type `! az login --allow-no-subscriptions` in the prompt; a plain `az login` saves nothing for an account without an Azure subscription. The token goes through the environment, never argv.
 
 Then `rm -rf "<path printed above>"`.
 

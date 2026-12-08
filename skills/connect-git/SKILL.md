@@ -80,7 +80,7 @@ Division of labour: the PR skills (`pr-review`, `answer-pr-comments`, `split-pr`
 
 ### Step 4 — Atlassian and Notion status (one line each)
 
-**Atlassian:** usable `JIRA_BASE_URL` + `JIRA_EMAIL` + `JIRA_API_TOKEN` → API-token `atlassian` server; otherwise the hosted `atlassian-oauth` server (listed in `/mcp` as "needs authentication" → `/mcp` → `atlassian-oauth` → Authenticate once, browser window). `python3 .claude/tools/atlassian_fetch.py check` tests the token path.
+**Atlassian:** usable `JIRA_BASE_URL` + `JIRA_EMAIL` + `JIRA_API_TOKEN` → API-token `atlassian` server; otherwise the hosted `atlassian-oauth` server (listed in `/mcp` as "needs authentication" → `/mcp` → `atlassian-oauth` → Authenticate once, browser window; when `disabledMcpjsonServers` in `.claude/settings.local.json` lists it, switch it on in `/mcp` first). It keeps the Atlassian account to this project; claude.ai connectors are account-wide (`agents/jira-context.md` → "Access paths"). `python3 .claude/tools/atlassian_fetch.py check` tests the token path.
 
 **Notion** — report which connection the project uses: `NOTION_TOKEN` set → token-based `notion` server (are `mcp__notion__*` tools present? if not: `sync-env.py` enables it at session start and it launches on the *next* start — restart once); no token → hosted `notion-oauth` server (listed in `/mcp` as "needs authentication"? tell the user to `/mcp` → `notion-oauth` → Authenticate once; no API key needed); `NOTION_MCP=off` → Notion disabled for this project. Point to `/get-notion-page --check` for a live test.
 
