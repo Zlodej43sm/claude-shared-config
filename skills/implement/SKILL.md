@@ -144,6 +144,15 @@ Reviewers here often review with an AI pass that follows written lenses. Run tha
 
 When all tasks pass and Step 4b is clean: report a completion summary — which files were created/modified, test results, the reviewer-pass findings and how each was resolved, and any open questions that remain unanswered. End it with the hand-off: the code is a draft until the user has read every changed line and run it; list the files in reading order and the commands to run it. The PR stays a draft until then.
 
+#### Step 4c — Once the PR exists
+
+When the user opens the PR, or asks to commit and open it:
+
+1. **Description.** Write it with the `pr-description` skill, following the repo's own PR rules (title format, length, attribution). Post it with the git-host tools. If they cannot edit the PR, give the user the text and the one command that posts it.
+2. **Plan.** Put the PR link, its title and the commit id in the plan header (`PR:` under `Status:`). Put the description verbatim in a `## PR description` section near the top.
+3. **Commit message.** The PR title is the subject. The description is the body. When the branch already has the one commit the repo wants per PR, amend it with that message, then push with `--force-with-lease` pinned to the commit you replaced. Do this only on the ticket branch, and only after the user asked for the commit or the PR.
+4. **Local verification.** Log it in the plan's review log: the synthetic content and where it lives, what the API returned, what the rendered page showed, and every fix it led to.
+
 ### If the user replies `modify: <description>`
 
 Read the current plan file. Apply the described changes:
