@@ -74,7 +74,9 @@ Generic. Run it before opening a PR and after every push; `backend-review` uses 
 
 ## 7. Errors and logging (details: `logging.md`)
 - Project error classes with `cause`; static messages; one log per failure?
-- The logger's error key actually serialises the error (stack, cause)? If the lint rule and the logger disagree, follow lint and raise it centrally?
+- The logger's error key actually serialises the error (stack, cause)? If the lint rule and the logger disagree, did someone check a production log line? The key that keeps the stack wins, with a lint exception naming the reason, and the rule gets fixed.
+- Every effect a third party applied is written or logged; a recovered result keeps its original dates; lock keys use a canonical form?
+- Env config (JSON) checked by a schema at load?
 - No secrets or personal data in new log lines?
 - One error path unless the caller needs two? A test-only side effect (CI trigger) never changes the response? Existing log lines kept; new ones log only the needed fields (no whole objects or payloads), and none duplicates a log the framework writes?
 - Each rule written as named conditions (`hasSameEmail`), a bare literal default (`0`) a named constant, no test that repeats a conversion already proven in its own unit test?
