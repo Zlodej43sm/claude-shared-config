@@ -89,6 +89,7 @@ Generic and reusable: no company, product or project data lives here. Project-sp
 
 ## 6. Config, cache, security, dependencies
 - Config through the project's config system; secrets only in its secret store, never in code, config files or logs. Constants in a `constants` module; no magic values, including literals in conditions (`length === 0`, status codes, limits): name them, or use the project's accepted idiom.
+- **Config is for what differs per environment or is secret** (keys, URLs, connection settings). A business value that is the same everywhere (ids, rule names, limits) is a named constant in the code, not a config key or env var.
 - **Config parsed from the environment (JSON lists, numbers) is checked with a schema when it loads**, so a wrong value stops the service at startup instead of silently switching a feature off or throwing on every call.
 - One source of truth per set of values: a dictionary declared once `as const`; derive the list (`Object.values`), the union type (`(typeof X)[keyof typeof X]`) and a type guard (`isX(value): value is X`) from it, instead of a second hand-written array or enum of the same values. An exported list constant is typed `readonly T[]`, so no importer can mutate it; a response type is mutable, so copy it when it goes into a response (`[...LIST]`).
 - Cache only where the architecture allows it; every cache has a TTL or size bound. Cache the raw upstream data and take time-dependent decisions (expiry, opening hours, eligibility windows) after the cache read, so they are exact whatever the TTL.
