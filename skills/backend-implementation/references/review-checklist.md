@@ -57,6 +57,7 @@ Generic. Run it before opening a PR and after every push; `backend-review` uses 
 - Function names state everything the function does; provider/model/handler names follow the project's forms?
 - Error/reason codes subject first like their enum's other values (`<SUBJECT>_HAS_<STATE>`)? Test case labels use the field's words?
 - Every new column/field name grepped against the repo: same word and pair as the existing concept (`valid_from`/`valid_to`), no new synonym, same boundary semantics (exclusive end)?
+- No name readable two ways: `latest…` for the most recent occurrence, `last…` only for a position (`lastPage`) or a fixed term (`lastName`)? A third-party key (session attribute, event field) renamed in the code is renamed in that system's rules too?
 - After a rename in review: the old word grepped across all stacked PRs (fields, files, functions, types, constants, log prefixes), only a third party's own keys left?
 - Collection names say exactly what they hold (the filter that produced them, no "valid" on a set that keeps invalid entries)? File names short, extending an existing module's family instead of chaining qualifiers?
 
