@@ -279,6 +279,8 @@ Use one of these openers. **Match to reality** — only say "Fixed" when the fix
 | `Acknowledged: ...` | Noted, will be addressed in a follow-up. State what the follow-up is.         |
 | _(direct answer)_   | For questions — answer directly, no opener prefix.                            |
 
+**Replies to an AI reviewer start with `[Claude] `.** When the comment's author is an AI reviewer (GitHub `Copilot` or `copilot-pull-request-reviewer`, CodeRabbit, any login ending in `[bot]`), put `[Claude] ` before the opener: `[Claude] Fixed: …`. The team then sees that a bot answered a bot. Replies to people get no prefix.
+
 **Style rules:**
 
 - 2–4 sentences max. Concise over comprehensive.
