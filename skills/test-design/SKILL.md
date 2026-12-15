@@ -32,7 +32,7 @@ A test exists only if it proves a behaviour that **no other test proves** and th
 - **Other components' rules:** another service's input validation (mock its error only if your code reacts to it in a specific way), the validity of generated API documentation (the tooling owns it).
 
 ## Step 3 — shape of each test
-- One behaviour per test; its name states subject, condition and outcome.
+- One behaviour per test; its name states subject, condition and outcome. A title with no `when …` is incomplete unless the outcome holds for every input: the condition is the one the test sets up (`does not read X when the diner can afford a rate`). Short domain words over field names (`the highest rate`, not `the rate with the highest yumsCost`); `only <outcome>` when the result leaves something out.
 - **A new name copies the naming form of the tests around it.** Before you write or rename a test, read the titles already in that file (feature-file scenarios, `describe`/`it`/`test` titles) and copy their form: opening words, tense, subject, how the outcome and condition are phrased. A feature file whose scenarios read `<Subject> is not allowed when …` gets `<Subject> is not allowed when <new condition>`, not `Should reject …`; a unit file of `returns <CODE> when …` gets `returns <OTHER_CODE> when …`, not `should return …`.
   - A new file copies its sibling files (same folder, then same module), then the form most of the repo uses (tally the first word of the existing titles).
   - Only when there is nothing to copy does the default apply: the project's naming doc, else `should <outcome> [when <condition>]` (`Should …` in scenario titles).

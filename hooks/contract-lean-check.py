@@ -20,7 +20,9 @@ Checked on added lines only:
 - a comment line in a `.ts` / `.js` file, tests included (`//`, `/* … */`, JSDoc):
   names carry the reason; tool directives (`eslint-…`, `@ts-…`, `/// <reference`) pass;
 - `Parameters<typeof …>` in source code: an object parameter its callers build is a
-  named `<Function>Params` type in the layer's types file.
+  named `<Function>Params` type in the layer's types file;
+- `z.coerce.<type>(…).optional()` in a contract or schema file: `null` passes `.optional()` and is coerced into a
+  valid value (1970-01-01, 0); an optional field a caller may null is `.nullish()`.
 
 Commit: the staged files against the merge base with the remote default
 branch, so a line put back as it was on the base is not flagged. Push: the
@@ -82,6 +84,8 @@ SCHEMA_ERROR_STEP = re.compile(r"error message:\s*\".*->\s*\w+\s+(Required|Inval
 COMMENT_LINE = re.compile(r"^\s*(//|/\*|\*(\s|/|$))")
 TOOL_DIRECTIVE = re.compile(r"^\s*(//\s*(eslint|@ts-|prettier-ignore|istanbul|c8)|///\s*<reference|/\*\s*(eslint|istanbul|c8|prettier-ignore))")
 DERIVED_PARAMS = re.compile(r"\bParameters<typeof\s")
+CONTRACT_PATH = re.compile(r"(^|/)(packages/types|schemas?|methods)/")
+COERCE_OPTIONAL = re.compile(r"\bz\.coerce\.\w+\([^)]*\)(\.\w+\([^)]*\))*\.optional\(\)")
 TITLE_DETAIL = re.compile(
     r"\b(different|upper|lower|mixed)[- ]?case\b|\bcase[- ]insensitive|"
     r"\b(trailing|leading) (space|whitespace)|\bwhitespace\b|\blookback\b",
@@ -119,6 +123,8 @@ def findings_from_diff(diff):
             findings.append(f"{path}: imports a method contract; declare the fields it reads inline — {text.strip()[:80]}")
         if DERIVED_PARAMS.search(text):
             findings.append(f"{path}: parameter type derived with Parameters<typeof …>; name it in the layer's types file — {text.strip()[:80]}")
+        if CONTRACT_PATH.search(path) and COERCE_OPTIONAL.search(text):
+            findings.append(f"{path}: `.optional()` after `z.coerce`; `null` becomes 1970-01-01 or 0, use `.nullish()` — {text.strip()[:80]}")
         if EMPTY_CLASS.match(text):
             findings.append(f"{path}: class with an empty body; if a migration left it, delete it with its wiring and mocks — {text.strip()[:80]}")
         if ".describe(" in text:
