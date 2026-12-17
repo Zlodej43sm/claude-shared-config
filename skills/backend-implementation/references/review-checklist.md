@@ -53,6 +53,7 @@ Generic. Run it before opening a PR and after every push; `backend-review` uses 
 - Model-only logic proven by unit tests; functional fixtures clean? Unit tests mock the providers, not a sibling model, and assert results, not the order of `mockResolvedValueOnce` calls?
 - No test of a downstream service's validation or of generated API docs? Mocked collaborator responses carry realistic values? One scenario per event type the endpoint handles?
 - A date or threshold rule tested on each side of the boundary, with constants named by their side?
+- A service in front of a rules engine: do tests prove what it forwards and how it records the answer, not the engine's rules (no scenario named after a partner or campaign on a method that only forwards)? Does each scenario follow the real production path (caller, order, sync or event) and send only the input it is about?
 
 ## 5. Naming
 - Each new or renamed test and scenario title copies the form of the titles already in its file (then sibling files, then the repo's most common form)? `Should …` / `should …` only where there is nothing to copy (test-design Step 3).
@@ -84,6 +85,7 @@ Generic. Run it before opening a PR and after every push; `backend-review` uses 
 - Every effect a third party applied is written or logged; a recovered result keeps its original dates; lock keys use a canonical form?
 - Env config (JSON) checked by a schema at load?
 - No secrets or personal data in new log lines?
+- Each new log message a short fact (`[method] Cannot reopen an open session`), not a guessed cause plus its consequence?
 - One error path unless the caller needs two? A test-only side effect (CI trigger) never changes the response? Existing log lines kept; new ones log only the needed fields (no whole objects or payloads), and none duplicates a log the framework writes?
 - Each new `catch`: does no caller that awaits the promise already handle the error, and is the lost value logged?
 - Each rule written as named conditions (`hasSameEmail`), a bare literal default (`0`) a named constant, no test that repeats a conversion already proven in its own unit test?
@@ -93,6 +95,7 @@ Generic. Run it before opening a PR and after every push; `backend-review` uses 
 - Before the review request: CI green, none of your own code comments left open? The PR text names what callers and operators will see (a new reason on an existing path, a logging change)?
 - "CI will check it" backed by a check run on the head (a PR into a feature branch may run none)? A test waiting for a provider's unreleased change names it and the pin to replace?
 - PR description re-read against the code after every push (defaults for missing fields, test counts, release order)? It says where a new rule is not enforced and lists manual steps before the production release (third-party config with exact values)?
+- Reviewer pass (`grill-review`) done before the request: every file read as the reviewer would, each "why" answered in code or in the PR text (who calls a new method or job and why it is exposed; why a step copies its sibling flows; why an old line works the way it does, from `git log -S`)? Each business choice the code makes alone (what the user gets, what is skipped) raised with the product owners, with data, and linked from the PR?
 - Every review thread answered; "done" only for pushed code ("in the next push" otherwise)?
 - When two reviewers disagree, the choice follows the more specific/newest convention, and both threads say what was done and why?
 - Shared functions only extended (an entry added to their list), not rewritten in this PR? Description short: one plain sentence, then 3–4 bullets?

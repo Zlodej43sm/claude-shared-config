@@ -86,6 +86,10 @@ TOOL_DIRECTIVE = re.compile(r"^\s*(//\s*(eslint|@ts-|prettier-ignore|istanbul|c8
 DERIVED_PARAMS = re.compile(r"\bParameters<typeof\s")
 CONTRACT_PATH = re.compile(r"(^|/)(packages/types|schemas?|methods)/")
 COERCE_OPTIONAL = re.compile(r"\bz\.coerce\.\w+\([^)]*\)(\.\w+\([^)]*\))*\.optional\(\)")
+LONG_LOG_MESSAGE = re.compile(r"\blogger\.(info|warn|error|debug)\(.*['\"`](\[[^\]]*\]\s*)?[^'\"`]{70,}['\"`]")
+LONG_LOG_LINE_ALONE = re.compile(r"^\s*['\"`]\[\w+\]\s*[^'\"`]{70,}['\"`],?\s*$")
+COERCE_DATE_UNTYPED = re.compile(r"\bz\.coerce\.date\(\)")
+NEW_METHOD_CONFIG = re.compile(r"/methods/[^/]+/config\.ts$")
 TITLE_DETAIL = re.compile(
     r"\b(different|upper|lower|mixed)[- ]?case\b|\bcase[- ]insensitive|"
     r"\b(trailing|leading) (space|whitespace)|\bwhitespace\b|\blookback\b",
@@ -96,9 +100,18 @@ TITLE_DETAIL = re.compile(
 def findings_from_diff(diff):
     findings = []
     path = ""
+    new_file = False
     for line in diff.splitlines():
+        if line.startswith("diff --git "):
+            new_file = False
+            continue
+        if line.startswith("new file mode"):
+            new_file = True
+            continue
         if line.startswith("+++ b/"):
             path = line[6:]
+            if new_file and NEW_METHOD_CONFIG.search(path):
+                findings.append(f"{path}: new method; say in the PR who calls it and why it is exposed (an event handled elsewhere still needs the method)")
             continue
         if not line.startswith("+") or line.startswith("+++"):
             continue
@@ -125,6 +138,10 @@ def findings_from_diff(diff):
             findings.append(f"{path}: parameter type derived with Parameters<typeof …>; name it in the layer's types file — {text.strip()[:80]}")
         if CONTRACT_PATH.search(path) and COERCE_OPTIONAL.search(text):
             findings.append(f"{path}: `.optional()` after `z.coerce`; `null` becomes 1970-01-01 or 0, use `.nullish()` — {text.strip()[:80]}")
+        if LONG_LOG_MESSAGE.search(text) or LONG_LOG_LINE_ALONE.match(text):
+            findings.append(f"{path}: long log message; state the fact briefly, without a guessed cause — {text.strip()[:80]}")
+        if CONTRACT_PATH.search(path) and COERCE_DATE_UNTYPED.search(text):
+            findings.append(f"{path}: `z.coerce.date()` without a type argument; with zod 4 its type is unknown, copy the siblings' form (`z.coerce.date<Date>()`) — {text.strip()[:80]}")
         if EMPTY_CLASS.match(text):
             findings.append(f"{path}: class with an empty body; if a migration left it, delete it with its wiring and mocks — {text.strip()[:80]}")
         if ".describe(" in text:
