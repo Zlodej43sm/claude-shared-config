@@ -1,6 +1,6 @@
 ---
 name: daily-status
-description: Prepare your daily stand-up status from your Claude Code session history, with your git activity as a second source - in one repo, or across a workspace folder of repos, even when that folder is not a git repo. Per ticket - the key, what the task is about, what was done, what is next - plus blockers and a 30-second Progress / Plan / Problems version to paste or read out. Default day is yesterday (on a day with no activity, the last active day before it); any past day can be asked for. Read-only; posts nothing. Use when asked for a "daily status", "stand-up update", "daily update", "what did I do yesterday" or "what did I do on <day>". Usage: /daily-status [yesterday | today | -N | YYYY-MM-DD | <weekday> | "last friday"] [--workspace=<root>] [--repo=<path>] [--author=<email>] [--no-jira]
+description: Prepare your daily stand-up status from your Claude Code session history, with your git activity as a second source - in one repo, or across a workspace folder of repos, even when that folder is not a git repo. Done / Today / Next / Blockers, with one short card per ticket (plain task name and key, what it is for, the results, status), plus a 50-second Progress / Now / Plan / Problems version to paste or read out. Default day is yesterday (on a day with no activity, the last active day before it); any past day can be asked for. Read-only; posts nothing. Use when asked for a "daily status", "stand-up update", "daily update", "what did I do yesterday" or "what did I do on <day>". Usage: /daily-status [yesterday | today | -N | YYYY-MM-DD | <weekday> | "last friday"] [--workspace=<root>] [--repo=<path>] [--author=<email>] [--no-jira]
 ---
 
 # daily-status — what I did, what I'll do next
@@ -47,8 +47,10 @@ repo mode otherwise. `mode` and `repos` in the output say which mode ran. The fu
 - `git.commits`, `git.branches_touched`, `git.reflog` — your commits on all branches, checkouts, rebases and pulls.
   In workspace mode each commit and reflog entry has a `repo` field and branches read `repo:branch`.
 - `now` — current branch, uncommitted files, unpushed commits, recent branches and `.claude/plans/`; in workspace
-  mode flattened over all repos and prefixed with the repo name. `now.since` lists the commits and sessions after
-  the reported day, up to now.
+  mode flattened over all repos and prefixed with the repo name. `now.current_branches` (workspace mode) names the
+  branch of each repo that has uncommitted, unpushed or later work. `now.since` lists the commits and sessions after
+  the reported day, up to now; each session has its start and end time, files edited, open todos and last reply.
+  It is empty when the reported day is today.
 - `tickets` — Jira-looking keys and where each was seen (`branch`, `commit`, `title`, `prompt`, `reply`). Skip keys
   that name something else, such as an API key (`API-172`) or a ticket quoted from another team's message.
 
@@ -78,60 +80,124 @@ plan file names the key, or when it edited the same files as that ticket's commi
 Leave out sessions that only tuned tooling or asked a one-line question, and sessions that were themselves a status
 request: their reply describes an earlier day.
 
-**Done** — outcomes, in plain words. Read each session's title, prompts and `last_reply` to find the result ("merged
-as PR #…", "found the cause…", "job run on UAT"). A step in the middle of a session is not its result: read to the
-end. Commits confirm what changed in code. One line per ticket, two at most, saying what the task is about and what
-was done.
+The status has four sections, **Done**, **Today**, **Next** and **Blockers**, and each ticket is a small card in
+every section where it has something. Find the content as follows.
 
-**Next** — use the evidence in this order, and never invent work:
+**Done** (the reported day) — outcomes, in plain words. Read each session's title, prompts and `last_reply` to find the result ("merged as PR #…", "found the
+cause…", "job run on UAT"). A step in the middle of a session is not its result: read to the end. Commits confirm
+what changed in code.
 
-1. `now.since` — what you already started after the reported day (for "yesterday", that is today so far).
+**Today** — what you did and are doing after the reported day, up to now, from `now.since` only. Leave the section
+out when the reported day is today (then **Done** already covers it), and leave a ticket out of it when `now.since`
+has nothing for that ticket. Leave out the same kinds of session as above, including the status request that is running now. Say what is
+finished today (commits, a reply that says done, merged or posted) and what is in progress now. A ticket is in
+progress when its session ended in the last 2 hours, has open todos, or its last reply says the work is not
+committed, not pushed or waiting for the user's check; or when its branch is in `now.current_branches` (or
+`now.branch`) with uncommitted files. Uncommitted files in a repo that no session or commit of the period touched
+are old leftovers: ignore them.
+
+**Next** — use the evidence in this order, and never invent work. Do not repeat what **Today** says is finished:
+
+1. `now.since` — the open steps of what you started after the reported day.
 2. `open_todos` of the last session on the ticket.
 3. Next steps or open questions at the end of `last_reply`.
 4. Git state: unpushed commits or uncommitted files on a ticket's branch → "push", "open the PR".
 5. A plan in `now.recent_plans` with steps left, and the Jira status (In Review → address review comments;
    In Progress → continue).
 
-A ticket with no evidence of next steps gets no **Next** line. If nothing at all is found, write
-"Next: (fill in)".
+A ticket with no evidence of next steps gets no **Next** line.
+
+**Status** (a line in the ticket's **Done** card, or in its **Today** card when that is newer) — where the work
+stands in one phrase: not committed, committed locally, PR open, PR waiting for review, merged, deployed. Use git
+state and the last reply; the Jira status alone is not enough.
 
 **Blockers** — only with evidence: a prompt or reply that says waiting for someone, access missing, an environment
-down, a failing pipeline that is not yours. Otherwise "none".
+down, a failing pipeline that is not yours. Otherwise "nothing".
 
 ## Step 4 — write the status
 
-Plain, short English, first person, past tense for Done and future for Next. No SHAs, file paths, line counts or
-branch names. Every ticket line in Done and Next gives the key, then what the task is about
-in a few words (the Jira summary cut short, or the session title), then what was done or comes next. Do not quote
-prompts: they can hold pasted Slack messages, customer data, names or secrets. Use the outcome only.
+The status is read aloud or pasted into a stand-up thread by people who did not see the work. Write for them:
+
+- **Cards.** Each ticket's card heading is the task's plain name and its key. The next line, in one sentence, says
+  what the task is for, in words a teammate from another team understands ("Sends a reminder to customers with
+  unpaid invoices.", not "dunning worker"). Take it from the Jira summary and the session, not from code names.
+- **Short sentences, one idea each.** No semicolons chaining several results. Each line at most two short
+  sentences.
+- **Say the result, not the activity.** "Failed scans were reported as 'no pop-ups'; now they are reported as
+  failed" beats "fixed review findings". When a line holds several fixes, name at most the 2–3 that matter,
+  each as before → after, in an indented list.
+- **Leave out noise:** lint or Sonar fixes, renames, commit messages, tooling. The exception is a fix that found a
+  real problem: then say the problem.
+- **No code words:** no SHAs, file paths, function or class names, branch names, line counts. Do not quote prompts:
+  they can hold pasted Slack messages, customer data, names or secrets.
+- Past tense for Done, present for what is in progress Today, plain verbs for Next ("Commit it", "Open
+  the PR").
+- Safe to share: no names of people outside the team, no customer data, no channel links, no numbers from
+  production. Numbers from tests, evals and local runs are fine.
 
 ```
 **Daily status — <Weekday, DD Mon> · <repo name | "workspace (N repos)">**
 
 **Done**
-- **<KEY>** — <what the task is about, ~8 words> (<Jira status>): <what was done>.
-- **Other**: <what was done>.
+
+**<Plain task name> (<KEY>)** · <Jira status>
+<What the task is for, one sentence.>
+- <result>.
+- Status: <where it stands>.
+
+**Other**
+- <A review, an investigation, a production check or a doc: what it was and what it found, one line each.>
+
+**Today** (so far, <HH:MM>)
+
+**<Plain task name> (<KEY>)**
+- <what is finished today>.
+- Now: <what I am doing>.
+- Status: <where it stands, when it changed today>.
 
 **Next**
-- **<KEY>** — <what the task is about>: <next step>.
 
-**Blockers**: <none | the blocker>.
+**<Plain task name> (<KEY>)**
+- <next step>.
 
-**30 seconds**
-* Progress: <what was done, one item per task, separated by semicolons>.
-* Plan: <what comes next, same items>.
-* Problems: <what you wait on or what blocks you | None>.
+**Blockers**: <none | what I am waiting for, one line each>.
+
+**50 seconds**
+Progress:
+- <Plain task name> (<KEY>): <the concrete result and where it stands>.
+- <Plain task name> (<KEY>): <…>.
+Now:
+- <Plain task name> (<KEY>): <what I am doing and what I am checking or deciding in it>.
+Plan:
+- <Plain task name> (<KEY>): <the next step and what it unblocks>.
+Problems:
+- <what you wait on | None>.
 ```
 
-The **30 seconds** part is three bullets, at most 60 words in all, ready to paste into a stand-up thread. Each item
-names the task in a few plain words, without the ticket key, then what was done or comes next, for example
-"Progress: designed the batch coupon sync and agreed a staging load test with the DB team; documented API key
-requests". Past tense in Progress, plain verbs in Plan ("Finish …", "Check …"). Problems lists only what Blockers
-lists, said as what you are waiting on; otherwise "None". Keep it safe to share: no names of people outside the team,
-no customer data, no channel links, no numbers from production.
+The "what the task is for" line appears once, in the ticket's first card; later cards show only the name and key.
+In each section, put the ticket you are working on now first, then by how much happened. Leave out lines and cards
+that have no evidence.
+
+The **50 seconds** part has four headings (three when there is no **Today** section: drop Now), each with one
+line per task, about 100–130 words in all, ready to paste into a stand-up thread. Each line starts with the task's
+name and key, as in its card heading, then a colon and one or two short sentences: what is now true that was not
+true before, and where it stands. A review or other work without a ticket uses a plain name ("Reviews"). Past tense
+in Progress, "-ing" verbs in Now, plain verbs in Plan. Problems lists only what Blockers lists, one line each, said
+as what you are waiting on; otherwise "None".
+
+Bad: "Progress: batch sync: fixed review issues; built the first phase; reviewed three PRs."
+Good card:
+```
+**Coupon sync (SHOP-12)** · In Progress
+Copies new coupons from each shop into the billing system every night.
+- Failed shops are now retried instead of skipped, so no coupons are lost on a timeout.
+- Status: committed locally.
+```
+Good 50-second line, under Progress: "- Coupon sync (SHOP-12): failed shops are now retried instead of skipped,
+so no coupons are lost on a timeout. Committed, PR next."
 
 End with one line: `Sources: <m> Claude sessions, <n> commits in <r> repo(s)<, Jira: <oauth|mcp|rest|not reached>>.`
-If any **Next** item came from steps 2–5 above rather than from `now.since`, add: "Next is inferred from open todos
+If any **Next** line came from steps 2–5 above rather than from `now.since`, add: "Next is inferred from open todos
 and the last session — check it."
 
 ## Constraints

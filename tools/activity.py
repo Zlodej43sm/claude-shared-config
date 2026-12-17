@@ -47,8 +47,12 @@ SCHEMA_OUT (day mode)  stdout JSON
     "now": {                                    (current state, for "next steps")
       "branch", "uncommitted": [porcelain lines], "unpushed": {branch: n},
       "recent_branches": [{name, last_commit}], "recent_plans": [path],
-      "since": {"sessions": [{title, branches, prompts}], "commits": [subject]}
-                                                (activity after DATE, up to now)
+      "current_branches": {repo: branch}       (workspace mode: repos with uncommitted,
+                                                unpushed or later commits)
+      "since": {"sessions": [{title, branches, start, end, prompts, files_edited,
+                              open_todos, last_reply}], "commits": [subject]}
+                                                (activity after DATE, up to now; empty
+                                                when DATE is today)
     },
     "tickets": {KEY: [where it was seen: branch | commit | title | prompt | reply]} }
   Times are local. Text fields are truncated. Read-only: runs git and reads
@@ -417,10 +421,12 @@ def collect_workspace(root: str, author: str, day: dt.date, max_prompts: int) ->
 def workspace_now(root: str, author: str, since: dt.datetime) -> dict:
     """git_now for every repo under the root, flattened; names are prefixed with the repo."""
     now = {"branch": "", "uncommitted": [], "unpushed": {}, "recent_branches": [],
-           "recent_plans": [], "since_commits": []}
+           "recent_plans": [], "since_commits": [], "current_branches": {}}
     for repo in child_repos(root):
         name = os.path.basename(repo)
         g = git_now(repo, author, since)
+        if g["branch"] and (g["uncommitted"] or g["unpushed"] or g["since_commits"]):
+            now["current_branches"][name] = g["branch"]
         now["uncommitted"] += [f"{name}: {line}" for line in g["uncommitted"]]
         now["unpushed"].update({f"{name}:{b}": n for b, n in g["unpushed"].items()})
         now["recent_branches"] += [{"name": f"{name}:{b['name']}", "last_commit": b["last_commit"]}
@@ -541,8 +547,9 @@ def main() -> int:
     after = day_bounds(day)[1]
     now = workspace_now(root, author, after) if root else git_now(repo, author, after)
     since_sessions = [] if day >= today else [
-        {"title": s["title"], "branches": s["branches"], "prompts": s["prompts"][:5],
-         "open_todos": s["open_todos"]}
+        {"title": s["title"], "branches": s["branches"], "start": s["start"], "end": s["end"],
+         "prompts": s["prompts"][:5], "files_edited": s["files_edited"][:10],
+         "open_todos": s["open_todos"], "last_reply": s["last_reply"]}
         for s in read_sessions(root or repo, after, dt.datetime.now().astimezone() + dt.timedelta(minutes=1), 5)]
     now["since"] = {"sessions": since_sessions, "commits": now.pop("since_commits")}
 
