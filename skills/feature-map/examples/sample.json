@@ -1,0 +1,60 @@
+{
+  "mode": "current",
+  "title": "How a first order gets free delivery",
+  "subtitle": "A shopper's first order ships for free. A shopper who signs up for the newsletter within 1 hour after paying still gets it.",
+  "facts": [
+    { "big": "€0", "text": "delivery on the first order" },
+    { "big": "2 paths", "text": "web shop or partner marketplace" },
+    { "big": "1 h", "text": "to sign up after paying" }
+  ],
+  "flows": [
+    {
+      "title": "Order on the web shop",
+      "emoji": "🛒",
+      "hint": "The shopper orders on our own site.",
+      "color": "blue",
+      "nodes": {
+        "shop": { "col": 0, "row": 0, "emoji": "🛒", "name": "Web shop", "tech": "storefront" },
+        "orders": { "col": 1, "row": 0, "emoji": "🧑‍💼", "name": "Order desk", "tech": "order-service" },
+        "promo": { "col": 2, "row": 0, "emoji": "🎁", "name": "Promo office", "tech": "promotion-service", "new": true },
+        "book": { "col": 1, "row": 1, "emoji": "📒", "name": "Order book", "tech": "orders DB" },
+        "rules": { "col": 2, "row": 1, "emoji": "🎰", "name": "Rules engine", "tech": "rules vendor" }
+      },
+      "steps": [
+        { "from": "shop", "to": "orders", "label": "Pay", "text": "The shopper pays for the basket.", "tech": "POST /orders" },
+        { "from": "orders", "to": "book", "label": "First order?", "text": "Save the order and check if it is the shopper's first.", "tech": "countOrders(customerId)" },
+        { "from": "orders", "to": "promo", "label": "New order", "text": "Tell the promo office: first order or not.", "tech": "applyPromotions", "new": true },
+        { "from": "promo", "to": "rules", "label": "Check rules", "text": "Signed up already? Delivery is free. Not yet? Wait for flow 2.", "tech": "evaluate(session)" }
+      ]
+    },
+    {
+      "title": "Newsletter sign-up comes later",
+      "emoji": "💌",
+      "hint": "The second chance, up to 1 hour after paying.",
+      "color": "pink",
+      "nodes": {
+        "user": { "col": 0, "row": 0, "emoji": "🙋", "name": "Shopper" },
+        "prefs": { "col": 1, "row": 0, "emoji": "✉️", "name": "Email choices", "tech": "preference-service" },
+        "promo": { "col": 2, "row": 0, "emoji": "🎁", "name": "Promo office", "tech": "promotion-service" },
+        "helper": { "col": 2, "row": 1, "emoji": "🔁", "name": "Second-chance helper", "tech": "promo-worker", "new": true },
+        "book": { "col": 1, "row": 1, "emoji": "📒", "name": "Order book", "tech": "orders DB" },
+        "rules": { "col": 3, "row": 1, "emoji": "🎰", "name": "Rules engine", "tech": "rules vendor" }
+      },
+      "steps": [
+        { "from": "user", "to": "prefs", "label": "Sign me up", "text": "The shopper signs up for the newsletter.", "tech": "PUT /preferences" },
+        { "from": "prefs", "to": "promo", "label": "Signed up", "text": "Pin a notice: this shopper signed up.", "tech": "event preferences.updated", "event": true },
+        { "from": "promo", "to": "helper", "label": "Recheck", "text": "Ask the helper to look at recent orders.", "tech": "event promo.recheck", "event": true, "new": true },
+        { "from": "helper", "to": "book", "label": "Last hour?", "text": "Any order paid in the last hour?", "tech": "findOrders(createdAfter)", "new": true },
+        { "from": "helper", "to": "rules", "label": "Again", "text": "Check the order again: now free delivery.", "tech": "evaluate(session)", "new": true }
+      ]
+    }
+  ],
+  "rulesTitle": "Who gets free delivery",
+  "rules": [
+    { "emoji": "🥇", "text": "First order" },
+    { "emoji": "💌", "text": "Newsletter, before or ≤ 1 h after" },
+    { "emoji": "🚚", "text": "Delivery country is served" }
+  ],
+  "gaps": ["A shopper who signs up after 1 hour gets nothing."],
+  "source": "Example data"
+}

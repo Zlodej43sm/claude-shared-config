@@ -5,6 +5,7 @@ Generic. Run it before opening a PR and after every push; `backend-review` uses 
 ## 1. Architecture and layering
 - Business decisions in models, providers run one query against one resource, handlers stay thin?
 - No read-then-write in a model; a full-entity upsert is one `ON CONFLICT` statement?
+- Data and the status it implies written in one statement, and no status and data pair possible that should not exist (tests covering such a pair are the sign)? Each event or step copied from a sibling flow still needed here?
 - With a read/write split (replicas), does every read that decides a write, or follows a write in the same request, use the primary?
 - Each component does only what its type may do (owns data / orchestrates / consumes / adapts)?
 - No one-line wrapper around an existing client call; the handler's flow not split into internal helpers with return-value protocols?
@@ -15,6 +16,7 @@ Generic. Run it before opening a PR and after every push; `backend-review` uses 
 ## 2. Contracts and API design
 - Request and response schemas built from the entity schema; cross-entity fields reuse the owning entity's field schema?
 - New optional request field: same nullability form as its siblings (`.nullish()` when a caller may send `null`)? No `.optional()` in front of a coercion (`null` → epoch or `0`)?
+- A caller sends `null` only for "looked, there is none" and leaves the field out when it did not look or the read failed (no `?? undefined`)? A rule that depends on the difference tests for `undefined` first?
 - A key sent to a third party renamed or added: changed there in every environment before deploy, PR description updated?
 - Breaking or stricter change (partial → full, optional → required, removed/renamed field) identified, every caller checked, release order stated? "Caller sends every field" verified by compiling each caller against the new types (a field covered only by a schema default still breaks the caller's types when request types are the schema's output)? The caller compiled against the published package version, not a local build of the provider's branch (the base may have moved and changed transitive pins)?
 - Version bump stated with impact and risk (project's versioning doc)? New optional field, deprecation = minor; making a field mandatory once every caller sends it = minor; major only for a disruptive change.
@@ -83,6 +85,7 @@ Generic. Run it before opening a PR and after every push; `backend-review` uses 
 - Env config (JSON) checked by a schema at load?
 - No secrets or personal data in new log lines?
 - One error path unless the caller needs two? A test-only side effect (CI trigger) never changes the response? Existing log lines kept; new ones log only the needed fields (no whole objects or payloads), and none duplicates a log the framework writes?
+- Each new `catch`: does no caller that awaits the promise already handle the error, and is the lost value logged?
 - Each rule written as named conditions (`hasSameEmail`), a bare literal default (`0`) a named constant, no test that repeats a conversion already proven in its own unit test?
 - A renamed or flattened personal-data field masked in the request and outgoing log transforms (the platform default compares exact lowercase names), with a test?
 
