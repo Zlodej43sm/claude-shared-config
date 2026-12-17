@@ -17,6 +17,9 @@ MAX_TEXT = 140
 MAX_STEPS = 10
 MAX_COL = 3
 MAX_ROW = 2
+OV_MAX_COL = 5
+OV_MAX_ROW = 4
+KINDS = {"service", "store", "broker", "external"}
 
 
 def check(data):
@@ -61,6 +64,43 @@ def check(data):
             text = step.get("text", "")
             if not text or len(text) > MAX_TEXT:
                 errs.append(f"{where} step {si}: text must be 1-{MAX_TEXT} characters")
+    errs += check_overview(data)
+    return errs
+
+
+def check_overview(data):
+    ov = data.get("overview")
+    if not ov:
+        return ["overview is missing: every map ends with the whole picture (see references/data-format.md)"]
+    errs = []
+    nodes = ov.get("nodes") or {}
+    cells = {}
+    for nid, node in nodes.items():
+        if "name" not in node:
+            errs.append(f"overview: node {nid} has no name")
+        if node.get("kind", "service") not in KINDS:
+            errs.append(f"overview: node {nid} kind must be one of {sorted(KINDS)}")
+        col, row = node.get("col", -1), node.get("row", -1)
+        if not (0 <= col <= OV_MAX_COL and 0 <= row <= OV_MAX_ROW):
+            errs.append(f"overview: node {nid} is outside the 6x5 grid (col 0-{OV_MAX_COL}, row 0-{OV_MAX_ROW})")
+        if (col, row) in cells:
+            errs.append(f"overview: nodes {cells[(col, row)]} and {nid} share col {col}, row {row}")
+        cells[(col, row)] = nid
+    broker = ov.get("broker")
+    if broker and broker not in nodes:
+        errs.append(f"overview: broker '{broker}' is not a node")
+    for fi, flow in enumerate(data.get("flows") or [], 1):
+        for nid, node in (flow.get("nodes") or {}).items():
+            ref = node.get("ref", nid)
+            if ref not in nodes:
+                errs.append(f"flow {fi}: node {nid} maps to '{ref}', which is not an overview node (add it or set ref)")
+    for ei, edge in enumerate(ov.get("extraEdges") or [], 1):
+        for end in ("from", "to"):
+            if edge.get(end) not in nodes:
+                errs.append(f"overview extra edge {ei}: {end} '{edge.get(end)}' is not a node")
+        label = edge.get("label", "")
+        if not label or len(label.split()) > MAX_LABEL_WORDS:
+            errs.append(f"overview extra edge {ei}: label must be 1-{MAX_LABEL_WORDS} words")
     return errs
 
 

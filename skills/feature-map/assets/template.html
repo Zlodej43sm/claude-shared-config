@@ -62,6 +62,23 @@ table{border-collapse:collapse;width:100%;font-size:14px;margin-top:8px}
 td,th{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
 td code{font-family:ui-monospace,Menlo,monospace;font-size:.92em}
 .src{color:var(--soft);font-size:13px;margin-top:22px}
+section.ov{margin-top:30px;border-radius:16px;background:var(--panel);padding:18px 18px 16px;--c:var(--ink)}
+.ovw{overflow-x:auto}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 8px}
+.chips button{font:inherit;font-size:14px;font-weight:700;border:2px solid var(--cc);color:var(--cc);background:transparent;border-radius:999px;padding:4px 12px;cursor:pointer}
+.chips button.sel{background:var(--cc);color:#fff}
+.ov .bx rect{stroke-width:1.5}
+.ov .bx.k-store rect{fill:light-dark(#fff7e6,#2b2210);stroke:light-dark(#d9a441,#a37a2a)}
+.ov .bx.k-broker rect{fill:light-dark(#f1ecff,#221a3d);stroke:light-dark(#8a6fd6,#7a63c4);stroke-dasharray:6 4}
+.ov .bx.k-external rect{fill:light-dark(#eef1f6,#1a2546);stroke-dasharray:3 3}
+.ov .bx .kd{fill:var(--soft);font-size:10px;font-weight:800;letter-spacing:.06em}
+.ov .bx.dim{opacity:.3}
+.oe path{stroke:var(--ec);stroke-width:2.5;fill:none;opacity:.75;transition:all .2s}
+.oe.ev path{stroke-dasharray:8 6}
+.oe text{fill:var(--ec);font-size:13px;font-weight:700;opacity:0;paint-order:stroke;stroke:var(--panel);stroke-width:5px;transition:opacity .2s}
+.oe.dim path{opacity:.1}
+.oe.hi path{stroke-width:4;opacity:1}
+.oe.hi text{opacity:1}
 </style>
 </head>
 <body>
@@ -139,14 +156,76 @@ DATA.flows.forEach((F,fi)=>{
   pv.onclick=()=>show(cur-1);nx.onclick=()=>show(cur>=F.steps.length-1?-1:cur+1);
   show(-1);mn.append(sec);
 });
+
+function renderOverview(){
+  const O=DATA.overview,ODX=310,ODY=200,KIND={store:'DATABASE',broker:'MESSAGE BROKER',external:'OUTSIDE'};
+  const sec=h('section',{class:'ov'});
+  sec.append(h('h2',{text:'🧭 '+(O.title||'The whole picture')}),h('p',{class:'hint',text:O.hint||'Every service, store and message broker. Pick a path or point at a box to see its links.'}));
+  const cols=DATA.flows.map((F,fi)=>(PAL[F.color]||Object.values(PAL)[fi%6])[0]);
+  const chips=h('div',{class:'chips'});sec.append(chips);
+  const N={};let mc=0,mr=0;
+  for(const [id,n] of Object.entries(O.nodes)){N[id]={...n,x:20+n.col*ODX,y:40+n.row*ODY};mc=Math.max(mc,n.col);mr=Math.max(mr,n.row);}
+  const wrap=h('div',{class:'ovw'});sec.append(wrap);
+  const svg=s('svg',{viewBox:`0 0 ${40+mc*ODX+W+15} ${80+mr*ODY+H}`,role:'img','aria-label':'All services',style:`min-width:${Math.round((40+mc*ODX+W+15)*0.62)}px`},wrap);
+  const defs=s('defs',{},svg);
+  const mkr=(id,col)=>{const m=s('marker',{id,viewBox:'0 0 10 10',refX:9,refY:5,markerWidth:6,markerHeight:6,orient:'auto-start-reverse'},defs);s('path',{d:'M0 0L10 5L0 10z',fill:col},m);};
+  cols.forEach((c,i)=>mkr('om'+i,c));mkr('omx','var(--soft)');
+  const edges=[],seenE=new Set();
+  const add=(a,b,label,fi,ev)=>{const k=fi+'|'+a+'|'+b;if(seenE.has(k)||a===b)return;seenE.add(k);edges.push({a,b,label,fi,ev});};
+  DATA.flows.forEach((F,fi)=>F.steps.forEach(st=>{
+    const a=F.nodes[st.from].ref||st.from,b=F.nodes[st.to].ref||st.to;
+    if(st.event&&O.broker){add(a,O.broker,st.label,fi,true);add(O.broker,b,st.label,fi,true);}else add(a,b,st.label,fi,!!st.event);
+  }));
+  (O.extraEdges||[]).forEach(e=>add(e.from,e.to,e.label,-1,!!e.event));
+  const cnt={},seen={};edges.forEach(e=>{const k=[e.a,e.b].sort().join();cnt[k]=(cnt[k]||0)+1;});
+  const gA=s('g',{},svg),gB=s('g',{},svg);
+  const E=edges.map(e=>{
+    const k=[e.a,e.b].sort().join();seen[k]=(seen[k]||0)+1;const n=cnt[k],off=n>1?(seen[k]-(n+1)/2)*12:0;
+    const G=geom(N[e.a],N[e.b],off),col=e.fi<0?'var(--soft)':cols[e.fi];
+    const g=s('g',{class:'oe'+(e.ev?' ev':''),style:`--ec:${col}`},gA);
+    s('path',{d:`M${G.x1} ${G.y1}L${G.x2} ${G.y2}`,'marker-end':`url(#om${e.fi<0?'x':e.fi})`},g);
+    const mx=(G.x1+G.x2)/2,my=(G.y1+G.y2)/2;
+    s('text',{x:G.hz?mx:mx+10,y:G.hz?my-8+off:my+4,'text-anchor':G.hz?'middle':'start'},g).textContent=e.label;
+    return {...e,g};
+  });
+  const B={};
+  for(const [id,n] of Object.entries(N)){
+    const g=s('g',{class:'bx k-'+(n.kind||'service'),tabindex:0},gB);
+    s('rect',{x:n.x,y:n.y,width:W,height:H,rx:n.kind==='store'?22:12},g);
+    const yy=n.y+(n.tech?32:44);
+    s('text',{x:n.x+14,y:yy,class:'em'},g).textContent=n.emoji||'';
+    s('text',{x:n.x+(n.emoji?48:16),y:yy,class:'nm'},g).textContent=n.name;
+    if(n.tech)s('text',{x:n.x+(n.emoji?48:16),y:n.y+54,class:'tc'},g).textContent=n.tech;
+    if(KIND[n.kind])s('text',{x:n.x+W-8,y:n.y+H+14,class:'kd','text-anchor':'end'},g).textContent=KIND[n.kind];
+    g.addEventListener('mouseenter',()=>focus(e=>e.a===id||e.b===id,id));g.addEventListener('focus',()=>focus(e=>e.a===id||e.b===id,id));
+    g.addEventListener('mouseleave',()=>apply());g.addEventListener('blur',()=>apply());
+    B[id]=g;
+  }
+  let sel=null;
+  function focus(pred,nodeId){
+    const on=new Set();if(nodeId)on.add(nodeId);
+    E.forEach(e=>{const m=pred(e);e.g.classList.toggle('hi',m);e.g.classList.toggle('dim',!m);if(m){on.add(e.a);on.add(e.b);}});
+    Object.entries(B).forEach(([id,b])=>b.classList.toggle('dim',!on.has(id)));
+  }
+  function apply(){
+    if(sel===null){E.forEach(e=>{e.g.classList.remove('hi','dim');});Object.values(B).forEach(b=>b.classList.remove('dim'));}
+    else focus(e=>e.fi===sel||(sel==='x'&&e.fi<0));
+    [...chips.children].forEach(c=>c.classList.toggle('sel',String(c.dataset.k)===String(sel)));
+  }
+  const chip=(k,label,col)=>{const b=h('button',{text:label,style:`--cc:${col}`});b.dataset.k=k;b.onclick=()=>{sel=k;apply();};chips.append(b);};
+  chip(null,'All','var(--ink)');DATA.flows.forEach((F,fi)=>chip(fi,(F.emoji?F.emoji+' ':'')+F.title,cols[fi]));
+  if(E.some(e=>e.fi<0))chip('x','Stores and other links','var(--soft)');
+  apply();mn.append(sec);
+}
 const lg=[h('span',{},[h('i'),document.createTextNode('direct call (waits for an answer)')])];
 if(anyEv)lg.push(h('span',{},[h('i',{class:'d'}),document.createTextNode('event / message (no waiting)')]));
 if(anyNew)lg.push(h('span',{},[h('i',{class:'n'}),document.createTextNode(DATA.mode==='plan'?'new in this plan':'changed by this work')]));
-mn.append(h('div',{class:'legend'},lg));
+const legend=h('div',{class:'legend'},lg);mn.append(legend);
 if(DATA.rules&&DATA.rules.length)mn.append(h('div',{class:'rules'},[h('h2',{style:'--c:var(--ink)',text:DATA.rulesTitle||'Rules'}),h('div',{class:'g'},DATA.rules.map(r=>h('div',{},[h('b',{text:r.emoji||'✔'}),document.createTextNode(r.text)])))]));
 const rows=[];DATA.flows.forEach((F,fi)=>F.steps.forEach((st,i)=>{if(!st.tech)return;rows.push(h('tr',{},[h('td',{text:`${fi+1}.${i+1}`}),h('td',{text:`${F.nodes[st.from].name} → ${F.nodes[st.to].name}`}),h('td',{},[h('code',{text:st.tech})]),h('td',{text:st.event?'event':'call'})]));}));
 if(rows.length)mn.append(h('details',{},[h('summary',{text:'For engineers: every call and event'}),h('table',{},[h('tr',{},['#','From → to','Call / event','Kind'].map(x=>h('th',{text:x}))),...rows])]));
 if(DATA.gaps&&DATA.gaps.length)mn.append(h('details',{},[h('summary',{text:DATA.mode==='plan'?'Open questions':'Known gaps'}),h('ul',{},DATA.gaps.map(g=>h('li',{text:g})))]));
+if(DATA.overview){renderOverview();mn.append(legend.cloneNode(true));}
 if(DATA.source)mn.append(h('p',{class:'src',text:'Source: '+DATA.source}));
 </script>
 </body>

@@ -1,6 +1,6 @@
 ---
 name: feature-map
-description: Explain a feature across services as step-through diagrams anyone can follow - one boxes-and-arrows diagram per path (entry point), plain role names with the real service name small, 1-4 word arrow labels, each step lit up with Next/Back or a click, a one-line plain sentence per step, the rules as tiles, and a collapsed table of every call and event for engineers. Two modes - "plan" maps the design to build from a ticket, TA or plan (new parts marked NEW); "current" maps what the code does today, every step verified in the code (changed parts marked CHANGED). Renders one self-contained HTML page from a JSON file and shares it as an artifact when that tool is available. Use when asked to "explain / map / visualise how this feature works", "diagram of all services", "show the flow", "explain it to non-technical people", or when planning a feature that crosses services. Generic - project facts stay in the project's .claude/feature-maps/. Never commits, pushes or posts. Usage: /feature-map [plan|current] [<ticket | plan file | PR | branch | free text>]... [--out=<dir>]
+description: Explain a feature across services as step-through diagrams anyone can follow - one boxes-and-arrows diagram per path (entry point), plain role names with the real service name small, 1-4 word arrow labels, each step lit up with Next/Back or a click, a one-line plain sentence per step, the rules as tiles, a collapsed table of every call and event for engineers, and - always last - one whole-picture diagram with every service, database and message broker. Two modes - "plan" maps the design to build from a ticket, TA or plan (new parts marked NEW); "current" maps what the code does today, every step verified in the code (changed parts marked CHANGED). Renders one self-contained HTML page from a JSON file and shares it as an artifact when that tool is available. Use when asked to "explain / map / visualise how this feature works", "diagram of all services", "show the flow", "explain it to non-technical people", or when planning a feature that crosses services. Generic - project facts stay in the project's .claude/feature-maps/. Never commits, pushes or posts. Usage: /feature-map [plan|current] [<ticket | plan file | PR | branch | free text>]... [--out=<dir>]
 ---
 
 # feature-map — a feature anyone can follow, one step at a time
@@ -45,17 +45,30 @@ Format: `references/data-format.md`; example: `examples/sample.json`. Rules:
 - No ticket keys, people's names or secrets in the page. Unmerged behaviour in `current` mode is labelled by its
   branch in `source`.
 
-## Step 3 — render and check
+## Step 3 — the whole picture (always last)
+
+Every map ends with one `overview` diagram; the build fails without it, and the page shows it as its last section.
+Do it after the paths, never instead of them:
+
+1. Put in every service from every flow, plus each database or cache those services read or write and the message
+   broker (`kind: store | broker | external`). Same plain names as in the flows; a node with a different id per
+   flow joins with `ref`.
+2. Arrows come from the flows by themselves (events are drawn through the broker). Add `extraEdges` only for links
+   no flow shows, such as a service and its database.
+3. Lay it out left to right in the order things happen: callers first, stores and the broker in the middle rows,
+   async workers at the bottom. Leave empty the cells a long arrow crosses: no arrow may run through a box.
+
+## Step 4 — render and check
 
 ```bash
 python3 -I <skill-dir>/scripts/build_feature_map.py <out>/feature.json
 ```
 
 It prints `ok <out>/index.html` or the list of problems to fix. Open the page in a browser (built-in browser pane
-or Playwright): step through every flow once, at desktop width and at a phone width, and fix overlapping labels by
+or Playwright): step through every flow once, click each chip of the whole picture, at desktop width and at a phone width, and fix overlapping labels by
 moving nodes. Never hand-edit `index.html`; change the JSON and render again.
 
-## Step 4 — share
+## Step 5 — share
 
 When an artifact tool is available, publish `index.html` as an artifact (update the same artifact on later runs;
 keep its slug in `feature.json` under `artifact`). It stays private until the user shares it: say so. Otherwise
@@ -72,6 +85,6 @@ once the code lands: switch `mode`, verify each step in code, and turn `new` mar
 
 ## What not to do
 
-- No prose-only page and no single diagram with every service and every path: readers get lost.
+- No prose-only page, and the whole picture never replaces the per-path diagrams: it comes last, after them.
 - No project values in this skill; they live in the project's `feature.json`.
 - No commit, push or post on the user's behalf.
