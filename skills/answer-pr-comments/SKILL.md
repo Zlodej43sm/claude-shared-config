@@ -145,6 +145,9 @@ Rules:
 - **Verify claims, do not trust them.** Reviewer comments, including automated or AI-assisted ones (`[bot]`, `[claude]` prefixes), can be wrong, stale or about a different commit. Check each factual claim (line counts, "no caller", "origin accepts X") against the code or the referenced source. A claim that is false gets a reply that says so with the evidence.
 - **Cross-repo references:** open the sibling checkout read-only (`../<repo>`) and cite file and line. Never edit another repository; a needed change there is a `Deferred:` with the repo and what to change, and goes into the final report for the user.
 - **Push back only with evidence** (file:line, a test, a doc, origin source), never on preference or effort. "Too big for this PR" is acceptable only for a change that is separable and the reply names where it goes.
+- **"Do we need this?" is answered with what breaks without it.** "A sibling flow does it" or "for consistency" describes the code, not the need: find the failing case, or remove the line. A polite form ("not sure we need this", "I would…") is a request.
+- **The same point raised again** means the first reply answered another question. Reread the comment instead of repeating the argument.
+- **Before keeping an old field or call, list every reader,** in every repository, in the first reply.
 - **Do not defer what is cheap and in scope.** A standard the reviewer cites is the team's rule: default to fixing.
 - **A decision that is the user's** (product behaviour, a new config flag, an API contract change) is not yours to settle: record it as `Deferred:` or ask the user once, batched, before F3.
 - Related comments often share a root cause or a file. Group them, fix once, answer each.

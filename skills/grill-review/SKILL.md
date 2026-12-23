@@ -36,7 +36,9 @@ Default table (the project's recipe wins):
 | Which product choice does the code make alone? Was the owner asked, with data? | PR "Open questions" + link |
 | Does each guard name say the decision, not a state word that covers more? | code |
 | Is each new log line a short fact, and each comment replaced by a name? | code |
-| Why this step, layer, file, check or extraction? Does a sibling flow do it the same way? | code or PR |
+| Why this step, layer, file, check or extraction? What breaks if it goes? ("A sibling flow does it" is not a reason.) | code or PR |
+| When a read fails, what does the last rule see? Never the case that grants most. | code + PR |
+| A guard, call or skip is removed: what else did it protect? | code |
 | Is a touched line I didn't write explained by its history (`git log -S '<line>'`)? | PR or reply |
 | Is the contract lean: names, nullability and placement copied from siblings? | code |
 | Does every new stored value or effect get written or logged? | code |

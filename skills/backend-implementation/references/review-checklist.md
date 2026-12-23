@@ -42,6 +42,8 @@ Generic. Run it before opening a PR and after every push; `backend-review` uses 
 - Business value ranges encoded in the schema (positive amounts, non-empty names, max lengths)? A deleted model check moved into the schema?
 - Ordering keys: their precision known (e.g. timestamps truncated to milliseconds), ties defined, and the same tie rule used in the model and in SQL?
 - Late, duplicated and redelivered messages handled idempotently? An undo after a failed step (cancel, delete, rollback) skips a row an earlier call created?
+- A one-time reward checked by counting the reward itself, on the primary, without the entity being processed or the one it replaces?
+- For each failed read: what does the last rule see, and can it be taken for the case that grants most? Does a clean-up touch only rows its own flow can create?
 - Time-dependent decisions (expiry, windows) taken after the cache read, on raw cached data?
 - Period ends: inclusive or exclusive stated, matching the repo's existing pair, compared the same way everywhere (`<` vs `<=`), stored in a form the column's precision can't round across the boundary?
 - Sync from an external source: absent key clears, malformed value keeps the stored one and is logged, missing target row logged and skipped, only changed rows written with previous and new values logged? External date strings parsed strictly (ISO 8601 with offset)?
@@ -97,6 +99,7 @@ Generic. Run it before opening a PR and after every push; `backend-review` uses 
 - PR description re-read against the code after every push (defaults for missing fields, test counts, release order)? It says where a new rule is not enforced and lists manual steps before the production release (third-party config with exact values)?
 - Reviewer pass (`grill-review`) done before the request: every file read as the reviewer would, each "why" answered in code or in the PR text (who calls a new method or job and why it is exposed; why a step copies its sibling flows; why an old line works the way it does, from `git log -S`)? Each business choice the code makes alone (what the user gets, what is skipped) raised with the product owners, with data, and linked from the PR?
 - Every review thread answered; "done" only for pushed code ("in the next push" otherwise)?
+- A removed guard: everything that ran after it checked, and the whole functional suite run?
 - When two reviewers disagree, the choice follows the more specific/newest convention, and both threads say what was done and why?
 - Shared functions only extended (an entry added to their list), not rewritten in this PR? Description short: one plain sentence, then 3–4 bullets?
 - Only the events and inputs the ticket needs? Code feeding data other teams rely on kept as is, with type gaps closed at the call site?
