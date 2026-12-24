@@ -6,7 +6,7 @@ Generic. Run it before opening a PR and after every push; `backend-review` uses 
 - Business decisions in models, providers run one query against one resource, handlers stay thin?
 - No read-then-write in a model; a full-entity upsert is one `ON CONFLICT` statement?
 - Data and the status it implies written in one statement, and no status and data pair possible that should not exist (tests covering such a pair are the sign)? Each event or step copied from a sibling flow still needed here?
-- With a read/write split (replicas), does every read that decides a write, or follows a write in the same request, use the primary?
+- With a read/write split (replicas), does every read that follows a write in the same request, or decides a write that a stale value would make wrong, use the primary? Does every other read moved to the primary have real production cases behind it?
 - Each component does only what its type may do (owns data / orchestrates / consumes / adapts)?
 - No one-line wrapper around an existing client call; the handler's flow not split into internal helpers with return-value protocols?
 - A new provider or model wrapper on a table that already has one: could the existing `get…` take an optional filter, or the existing `update…` take partial changes, instead?
@@ -42,7 +42,7 @@ Generic. Run it before opening a PR and after every push; `backend-review` uses 
 - Business value ranges encoded in the schema (positive amounts, non-empty names, max lengths)? A deleted model check moved into the schema?
 - Ordering keys: their precision known (e.g. timestamps truncated to milliseconds), ties defined, and the same tie rule used in the model and in SQL?
 - Late, duplicated and redelivered messages handled idempotently? An undo after a failed step (cancel, delete, rollback) skips a row an earlier call created?
-- A one-time reward checked by counting the reward itself, on the primary, without the entity being processed or the one it replaces?
+- A one-time reward checked by counting the reward itself, through a generic count, without the entity being processed?
 - For each failed read: what does the last rule see, and can it be taken for the case that grants most? Does a clean-up touch only rows its own flow can create?
 - Time-dependent decisions (expiry, windows) taken after the cache read, on raw cached data?
 - Period ends: inclusive or exclusive stated, matching the repo's existing pair, compared the same way everywhere (`<` vs `<=`), stored in a form the column's precision can't round across the boundary?

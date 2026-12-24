@@ -42,6 +42,9 @@ Default table (the project's recipe wins):
 | Is a touched line I didn't write explained by its history (`git log -S '<line>'`)? | PR or reply |
 | Is the contract lean: names, nullability and placement copied from siblings? | code |
 | Does every new stored value or effect get written or logged? | code |
+| Does a primary read, lock or extra call run on every request? Which production cases need it? | code |
+| Is there a case nobody agreed on (its own PR)? Is every agreed outcome tested? | code, PR text |
+| Are the new test titles and names clear when read alone, without the code? | tests, code |
 | Does the caller repeat a rule the called service already owns (a status set, an eligibility check)? | code |
 | Is every claim in the PR text still true on this head? | PR text |
 
