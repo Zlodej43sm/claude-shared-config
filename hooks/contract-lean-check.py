@@ -17,6 +17,9 @@ Checked on added lines only:
 - a new `.feature` step that asserts a schema validation error (`… -> <field> Required`);
 - a new `.feature` scenario title that names an input detail (a different case,
   whitespace) or a caller's lookback window: titles state the rule;
+- a new test or scenario title with a vague word (works, successfully, handles,
+  reconcile, …), a list of calls that do not happen ("without calling …"), or more
+  than 150 characters: titles state the result and the condition;
 - a comment line in a `.ts` / `.js` file, tests included (`//`, `/* … */`, JSDoc):
   names carry the reason; tool directives (`eslint-…`, `@ts-…`, `/// <reference`) pass;
 - `Parameters<typeof …>` in source code: an object parameter its callers build is a
@@ -27,7 +30,11 @@ Checked on added lines only:
 Commit: the staged files against the merge base with the remote default
 branch, so a line put back as it was on the base is not flagged. Push: the
 branch against that merge base. The repo is the command's `cd <dir>` / `git -C <dir>`,
-else the tool call's cwd. Anything unexpected (not a repo, no remote) is a
+else the tool call's cwd.
+
+By hand, for commits made outside the agent: `contract-lean-check.py --repo <dir>`
+prints the findings for the branch plus the working tree (untracked files included),
+then every new title as one list to read without the code. Exit code 1 on findings. Anything unexpected (not a repo, no remote) is a
 silent no-op, never a block. Project-agnostic: rules for when an exception is
 fine live in the project's coding-standards docs.
 """
@@ -96,6 +103,51 @@ TITLE_DETAIL = re.compile(
     re.IGNORECASE,
 )
 
+TEST_FILE = re.compile(r"\.(tests?|spec)\.[jt]sx?$")
+TEST_TITLE = re.compile(r"""(?:\b(?:it|test)(?:\.(?:only|skip))?\(|\]\)\()\s*(['"`])(.+?)\1\s*,""")
+SCENARIO_NAME = re.compile(r"^\s*(?:Feature|Scenario|Scenario Outline):\s*(.+?)\s*$")
+VAGUE_TITLE = re.compile(
+    r"\b(works?|succeeds?|successfully|correctly|properly|as expected|handles?|"
+    r"reconciles?|banks?|revives?)\b",
+    re.IGNORECASE,
+)
+UNCALLED_TITLE = re.compile(r"\bwithout calling\b", re.IGNORECASE)
+MAX_TITLE = 150
+
+
+def title_of(path, text):
+    if path.endswith(".feature"):
+        match = SCENARIO_NAME.match(text)
+        return match.group(1) if match else ""
+    if TEST_FILE.search(path):
+        match = TEST_TITLE.search(text)
+        return match.group(2) if match else ""
+    return ""
+
+
+def title_problem(title):
+    vague = VAGUE_TITLE.search(title)
+    if vague:
+        return f"title uses the vague word `{vague.group(1)}`; say what is returned, saved, sent or thrown"
+    if UNCALLED_TITLE.search(title):
+        return "title lists a call that does not happen; keep it only when the test is about that call"
+    if len(title) > MAX_TITLE:
+        return f"title has {len(title)} characters (limit {MAX_TITLE}); keep the result and the condition"
+    return ""
+
+
+def titles_from_diff(diff):
+    titles = []
+    path = ""
+    for line in diff.splitlines():
+        if line.startswith("+++ b/"):
+            path = line[6:]
+        elif line.startswith("+"):
+            title = title_of(path, line[1:])
+            if title:
+                titles.append((path, title))
+    return titles
+
 
 def findings_from_diff(diff):
     findings = []
@@ -118,6 +170,10 @@ def findings_from_diff(diff):
         text = line[1:]
         if path.endswith((".ts", ".js")) and COMMENT_LINE.match(text) and not TOOL_DIRECTIVE.match(text):
             findings.append(f"{path}: comment added; give the reason a name and delete it — {text.strip()[:80]}")
+        title = title_of(path, text)
+        problem = title_problem(title) if title else ""
+        if problem:
+            findings.append(f"{path}: {problem} — {title[:80]}")
         if "__tests__" in path:
             if path.endswith(".test.ts") and TEST_EACH_NAMED.search(text):
                 findings.append(f"{path}: it.each over a named list; inline the cases — {text.strip()[:80]}")
@@ -159,7 +215,39 @@ def findings_from_diff(diff):
     return findings
 
 
+def working_tree_diff(repo):
+    base = branch_base(repo)
+    diff = run(["git", "diff", "--unified=0", base], repo) if base else ""
+    for path in run(["git", "ls-files", "--others", "--exclude-standard"], repo).splitlines():
+        if path.endswith((".ts", ".tsx", ".js", ".feature")):
+            diff += run(["git", "diff", "--no-index", "--unified=0", "/dev/null", path], repo)
+    return diff
+
+
+def report(repo):
+    if not run(["git", "rev-parse", "--git-dir"], repo):
+        sys.exit(f"Not a git repository: {repo}")
+    if not branch_base(repo):
+        sys.exit("No merge base with the remote default branch: nothing was checked")
+    diff = working_tree_diff(repo)
+    findings = findings_from_diff(diff)
+    print(f"Findings: {len(findings)}")
+    for finding in findings:
+        print(f"- {finding}")
+    titles = titles_from_diff(diff)
+    print(f"\nNew titles, read them as one list: {len(titles)}")
+    last = ""
+    for path, title in titles:
+        if path != last:
+            print(path)
+            last = path
+        print(f"  {title}")
+    sys.exit(1 if findings else 0)
+
+
 def main():
+    if len(sys.argv) == 3 and sys.argv[1] == "--repo":
+        report(os.path.abspath(os.path.expanduser(sys.argv[2])))
     data = json.load(sys.stdin)
     command = (data.get("tool_input") or {}).get("command", "")
     is_commit = re.search(r"\bgit\b[^;&|]*\bcommit\b", command)

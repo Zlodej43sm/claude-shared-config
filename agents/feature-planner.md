@@ -35,6 +35,8 @@ Extract and internalize:
 
 **Project standard.** When `planning_standard` is not `none`, read it before anything else, then the standards and review-lesson docs it names for the layers you touch. Carry them into the plan: the rules that apply under "Existing patterns to follow" and "Risks", and its pre-push checks (commands and hooks) under "QA commands".
 
+**Reviewer answers.** The reviewers' standing questions are answered in the plan, not after the code. When the planning standard names what a plan must answer for them, use its list; otherwise use the default rows of the template's "Reviewer answers" section. Trace the real caller of each entry point in the code (which caller, in which order, with which payload); an answer you cannot prove goes to "Open Questions" as blocking.
+
 **Open review.** When `open_review` is not `none`, check each comment against the code you plan to change. In the plan, add an "Open review" table: comment, verdict (still applies / gone with this design / already covered by `<test>`), evidence, and the task that answers it. A comment that still applies gets a task; one the redesign removes is answered in the PR description.
 
 **First**, extract from the CLAUDE.md in the context block:
@@ -151,6 +153,21 @@ Be specific: name the actual layer directories from CLAUDE.md, not generic names
 - ...
 - Code style: self-descriptive names, no comments in the code; files outside the ticket's scope are not touched.
 
+### Reviewer answers
+| Question | Answer (with file, query or decision link) |
+|---|---|
+| Owner: which component or third party owns each new rule, and why there? | <rule → owner; "a sibling does it" is not a reason> |
+| Real flow: who calls this, in which order, with which payload? Can each planned test case happen? | <caller path; impossible cases left out> |
+| Failures: for each write and call, what happens with two at once, a retry, a missing or `null` value, a failed read, a later cancel or edit? Who notices? | <result per case> |
+| Numbers: which production data backs each window, limit, lock or read of the primary? | <query and result, or "none: left out"> |
+| Product choices: what does the code decide for the user, and who agreed? | <link, or a blocking open question> |
+| Scope: which PRs, in which order, and what is left out? | <one topic per PR> |
+
+### Names and texts
+Every new field, function, file, constant, log message and method description, in its final wording, each with the sibling whose form it copies.
+| New name or text | Says | Sibling it follows |
+|---|---|---|
+
 ### Key decisions
 **Decision 1: <title>**
 Options considered: <A> vs <B>
@@ -226,11 +243,12 @@ When `planning_standard` is given, add its pre-push checks to this table (for ex
 
 ## Test Plan
 
-| Scenario | Type | File | AC item covered |
-|----------|------|------|----------------|
-| <scenario> | unit | `<TEST_UNIT_DIR>/...` | AC #N |
-| <scenario> | unit | `<TEST_UNIT_DIR>/...` | AC #N |
-| <scenario> | integration | `<TEST_INTEGRATION_DIR>/...` | AC #N |
+Write each title in full, as it will stand in the test file, then read the column as one list without the code: each title gives the result and the condition in domain words and says what makes it different from the others; two titles with the same result for the same reason are one test.
+
+| Title in full | Type | File | Asserts (exact value, column or call) | AC item covered |
+|----------|------|------|------|----------------|
+| <title> | unit | `<TEST_UNIT_DIR>/...` | <value> | AC #N |
+| <title> | integration | `<TEST_INTEGRATION_DIR>/...` | <value> | AC #N |
 
 ---
 

@@ -25,7 +25,7 @@ Generic. Run it before opening a PR and after every push; `backend-review` uses 
 - No strict validation against another service's enum unless the pins stay aligned (checking one value → compare a string)?
 - Edge cases (empty input, not found, duplicates) behave like the sibling methods? A sibling that reads the same entity checks a flag or end date (`isActive`, `validTo`) this path skips: same rule applied, or the difference stated, or the question asked?
 - Response field and description named after the operation, in the project's form, else the SKILL.md §10 default (`upserted<Entities>`, `Returns the upserted <entities>`)?
-- Every new response field has a consumer linked in the PR? A nullable field says what `null` means?
+- Every new response field has a consumer linked in the PR, or describes the returned record and is already loaded? A nullable field says what `null` means?
 - Contract lean: no `.describe()` on self-explaining fields, no new or reworded method/response description the task doesn't need, no `refine` that callers already respect?
 - New request fields flat, with the contract's existing actor prefix (`<actor>Email`, `<actor>PhoneNumber`) and the source entity's word; no nested object with generic keys? Field names say what they hold, not how the caller selected it (the service stays agnostic)?
 - A field newly read from a cached or not-yet-released upstream response: missing normalised once to `null` (or the cache key changed), no `!== null` on a value that can be `undefined`?
@@ -50,6 +50,7 @@ Generic. Run it before opening a PR and after every push; `backend-review` uses 
 - Schema library used only at the input boundary, with the third party's required fields from its documented model? No defensive check for a state the source's contract forbids?
 
 ## 4. Tests (see the `test-design` skill)
+- Can each tested case happen in production (the path that leads to its state is known)?
 - Each test proves one unique behaviour at the lowest level; no duplicates, no implied tests, no schema-library tests at any entry point (methods, API and webhook routes with an invalid payload → 400, consumers), none of a shared schema's transform (trim, lower-case)?
 - Failure tests assert the reason (error code/message/fields) and nothing unrelated?
 - Model-only logic proven by unit tests; functional fixtures clean? Unit tests mock the providers, not a sibling model, and assert results, not the order of `mockResolvedValueOnce` calls?
@@ -60,7 +61,7 @@ Generic. Run it before opening a PR and after every push; `backend-review` uses 
 ## 5. Naming
 - Each new or renamed test and scenario title copies the form of the titles already in its file (then sibling files, then the repo's most common form)? `Should …` / `should …` only where there is nothing to copy (test-design Step 3).
 - Scenario titles name the condition as the caller sees it and the asserted fields, "stored" not "existing"; the actors in the contract's words, one rule per title (an allowed scenario every condition it proves), no input detail or caller choice, params matching the title?
-- Unit test titles name the exact outcome and the collaborator, no "fail"/"wrap"/"handle"?
+- Unit test titles name the exact outcome and the condition as a domain fact, no "fail"/"wrap"/"handle", no list of calls that do not happen?
 - Function names state everything the function does; provider/model/handler names follow the project's forms?
 - Error/reason codes subject first like their enum's other values (`<SUBJECT>_HAS_<STATE>`)? Test case labels use the field's words?
 - Every new column/field name grepped against the repo: same word and pair as the existing concept (`valid_from`/`valid_to`), no new synonym, same boundary semantics (exclusive end)?
