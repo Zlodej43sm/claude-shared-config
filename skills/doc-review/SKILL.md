@@ -1,17 +1,17 @@
 ---
 name: doc-review
-description: Review or write technical documents - architecture docs, design docs, plans, specs, ADRs/RFCs, data contracts, runbooks, READMEs - in a PR, a branch, a local file or a Confluence/Notion page. Checks that durable docs hold only the target state (transitory plans live elsewhere), that flows and data models are shown as diagrams and tables instead of prose, that the wording is plain and free of AI-style filler, that every claim about code or other repos is true on their default branch, that each rule lives in one place at the right level of detail, that docs, comments, tests and config in the change agree, that the lifecycle questions a reviewer will ask are answered, and that the design covers its failure modes. Use when asked to review a docs-only or design PR, alone or alongside pr-review; whenever you write or edit a doc (including fixing review comments on one); and before opening or updating a PR that adds or changes a doc. Read-only - never posts unless asked.
+description: Review or write technical documents - architecture docs, design docs, plans, specs, ADRs/RFCs, data contracts, runbooks, READMEs - in a PR, a branch, a local file or a Confluence/Notion page. Checks that durable docs hold only the target state (transitory plans live elsewhere), that flows and data models are shown as diagrams and tables instead of prose, that the wording is plain and free of AI-style filler, that every claim about code or other repos is true on their default branch, that each rule lives in one place at the right level of detail, that docs, comments, tests and config in the change agree, that the lifecycle questions a reviewer will ask are answered, that the design covers its failure modes, and that a wiki page reads well on screen. Use when asked to review a docs-only or design PR, alone or alongside pr-review; whenever you write or edit a doc (including fixing review comments on one); and before opening or updating a PR that adds or changes a doc. Read-only - never posts unless asked.
 ---
 
 # doc-review — review (or write) a technical document
 
 Generic and reusable: no company or project data lives here. Rules come from:
-1. This skill: §A–§I below.
+1. This skill: §A–§J below.
 2. The project's docs conventions: follow the root `CLAUDE.md` / `AGENTS.md` (workspace and repo) to its docs layout, glossary (`CONTEXT.md` or similar), writing-style and review docs. That includes any reviewer profiles or review-lessons docs: review with those reviewers' questions. Project rules win over this skill.
 
 A finding cites the rule it breaks (`doc-review §X`, or the project doc path + section).
 
-When **writing** or editing a doc, or fixing review comments on one, run `references/self-check.md` on every changed doc before each commit and before you open or update the PR. Fix what it finds instead of reporting it. It lists the checks in order of how often reviewers raise them.
+When **writing** or editing a doc, or fixing review comments on one, run `references/self-check.md` on every changed doc before each commit and before you open or update the PR. Fix what it finds instead of reporting it. It lists the checks in order of how often reviewers raise them. For a wiki page, read `references/wiki-page.md` before you write.
 
 ## Step 1 — scope
 - Get the changed docs (`git diff <base>...<head> -- '*.md' docs/`) and read each one whole, plus the docs it links and the docs that should link to it.
@@ -42,6 +42,7 @@ When **writing** or editing a doc, or fixing review comments on one, run `refere
 - Check every concrete claim against the source: names (topics, routes, env vars, tables, fields, classes), versions, defaults, status codes, "X already does Y", "no service needs to change". Arrow labels and payloads in diagrams are claims too, also in a diagram next to the change that the change does not touch. Read the sibling repos when available (compare the local checkout with its upstream first); cite `repo/path:line`.
 - The truth is the owning repo's **default branch** (fetch first), not an open PR, a feature branch, a plan doc or a ticket. A durable doc that describes unmerged behaviour (yours or a sibling's) is a finding: that text lands with the code change, or after it merges.
 - A behaviour you cannot find in any code is a finding phrased as "where is this implemented?", never assumed true. Plan docs and tickets are not evidence.
+- The same goes for anything set up in a console (a rules engine, a feature flag, an alert): a setup guide, an older section of the same page or your own earlier text is not evidence. Open the console and read the value, once per environment the doc names.
 - Use full, real names (full route paths, real env var names), not shorthand.
 - A wrong claim that the design depends on is blocking; a wrong side remark is a nit.
 
@@ -77,8 +78,10 @@ Missing answers are findings; phrase them as the question a reviewer would ask.
 - An example value follows its entity: when the change edits an example id, every doc that shows the same entity (site, session, key) uses the new value. Different entities get different values, and examples use invented values, never real ids copied from logs, tickets or PRs.
 - A test that claims to prove a documented rule fails when the rule breaks. It must not pass because the state is already terminal, a wait returns at once, or the good and bad outcomes look the same.
 
+**§J A wiki page works on screen** (Notion, Confluence). Layout, diagrams, screenshots, safe edits and the check on screen: `references/wiki-page.md`. The page is judged as rendered, not as the text the API returns. A summary the reader has to scroll to, an unreadable picture or a cramped table is a should-fix.
+
 ## Step 3 — report
-- Findings ranked **blocking** (wrong claim the design relies on, a design gap that loses or leaks data, a durable doc mixing in plan content when the project forbids it), **should fix** (§A–§C, §E–§I gaps; a durable doc describing unmerged behaviour), **question**, **[nit]**.
+- Findings ranked **blocking** (wrong claim the design relies on, a design gap that loses or leaks data, a durable doc mixing in plan content when the project forbids it), **should fix** (§A–§C, §E–§J gaps; a durable doc describing unmerged behaviour), **question**, **[nit]**.
 - Each finding: `file:line` — what is wrong (rule cited) — why it matters (a concrete case: a timeout, a retry, a second instance, a reader who can't find the answer) — the proposed fix (a ready diagram/table skeleton or replacement text in a `suggestion` block).
 - Ask when the intent is unclear instead of asserting.
 - A should-fix that needs the author or the doc's owner to choose first (which source is right, should two docs agree) is labelled `should-fix (decision needed)` in the review only. Its comment text is written the way a human reviewer would: short, plain words, only the facts needed to answer, one question, at most one suggested way forward, and no label, emoji, bold or rule citation. When posted, it goes out as that plain text alone. Every other finding keeps its label in the review only; when posted, it also goes out as plain text in one to three sentences, with no label, emoji or heading. Propose for posting only what must change and real questions; keep nits to the review.

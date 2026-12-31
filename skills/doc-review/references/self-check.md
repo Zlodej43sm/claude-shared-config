@@ -5,6 +5,7 @@ Generic. Run it on every changed doc before each commit, before opening or updat
 ## 1. Is it true on the default branch? (§D)
 - Every behaviour, name, default and status code is on the owning repo's default branch, not only on an open PR, a feature branch, a plan doc or a ticket. That includes a sibling service you "know" is about to change.
 - Every "X does Y" points to code you opened. If you can't find it, delete it or ask.
+- Every value set in a console was read there, per environment, not copied from a setup guide or an older section.
 - Arrow labels and payloads in the diagrams next to the change match the code, even when the diagram is not in the diff.
 - Quick check per claim: `git -C ../<repo> fetch -q && git -C ../<repo> grep -n '<name>' origin/<default-branch>`.
 
@@ -39,3 +40,7 @@ Generic. Run it on every changed doc before each commit, before opening or updat
 - Bootstrap, authorization, interface, handoff and lifecycle are answered for every new actor, credential or resource.
 - Ambiguous failure, crash between steps, retries, duplicates and concurrency are covered for design docs.
 - Every other canonical doc this change makes stale is updated or named as a follow-up.
+
+## 9. A wiki page: does it work on screen? (§J)
+- You scrolled the rendered page from top to bottom after the last edit: summary first, full-width tables, readable pictures, no stray links or markup.
+- The part you did not mean to change is identical, and no comment thread was lost. Steps: `wiki-page.md`.
